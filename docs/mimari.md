@@ -91,7 +91,12 @@ Kurallar:
   `path` `null` olur). `missing` ise beklenen dosyanın gerçekten
   bulunmadığı anlamına gelir; ikisi karıştırılmaz (29 Kasım 2026).
 - **`role`** üç değerden biridir: `shim`, `grub`, `fallback`
-  (`EFI/BOOT/BOOTX64.EFI`).
+  (`EFI/BOOT/BOOTX64.EFI`). `esp.files` her zaman bu üç girdiyi bu
+  sırayla içerir.
+- **`esp.errors`** EFI bölümünün tamamını ilgilendiren sorunları listeler.
+  Şimdilik tek değer `esp_not_mounted`'dir: `/boot/efi` bağlı değildir,
+  dosyalar okunmaz ve üçü de `unreadable` olarak bildirilir. Tek bir
+  dosyanın sorunu `errors`'a değil, o dosyanın `status` alanına yazılır.
 - **`pe` nesnesi** `pe.parse()` çıktısının aynısıdır. `sbat` ve
   `vendor_cert_present`, ilgili bölüm dosyada yoksa `null` olur.
 - **`sbat_level`** `SbatLevelRT` değişkeninin bileşen adı → en düşük
