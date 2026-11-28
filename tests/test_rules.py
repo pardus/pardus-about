@@ -268,8 +268,13 @@ class NullTests(RulesTestCase):
             make_state(shim__validation_disabled=None)
         )
         self.assertIn("MokSBStateRT", unavailable_subjects(result))
-        # The chain can still be judged: nothing says validation was off.
-        self.assertIn("sb_on_chain_ok", ids(result))
+        # Unknown validation: Secure Boot vouches for nothing past shim,
+        # so no healthy claim (combination rule 13).
+        self.assertNotIn("sb_on_chain_ok", ids(result))
+
+    def test_validation_unknown_still_reports_unsigned_kernel(self):
+        state = make_state(kernel=False, shim__validation_disabled=None)
+        self.assertIn("sb_on_kernel_unsigned", ids(self.evaluate(state)))
 
     def test_validation_unknown_with_secure_boot_off_is_not_reported(self):
         result = self.assertNoWarning(
@@ -286,6 +291,15 @@ class NullTests(RulesTestCase):
     def test_sbat_level_unknown(self):
         result = self.assertNoWarning(make_state(shim__sbat_level=None))
         self.assertIn("SbatLevelRT", unavailable_subjects(result))
+
+    def test_grub_sbat_without_grub_line_is_not_a_pass(self):
+        state = make_state(shim__sbat_level={"grub": 5})
+        state["esp"]["files"][1]["pe"]["sbat"] = [
+            {"component": "sbat", "generation": 1},
+            {"component": "grub.debian", "generation": 5},
+        ]
+        result = self.assertNoWarning(state)
+        self.assertIn("grub_sbat", unavailable_subjects(result))
 
     def test_grub_without_sbat_section(self):
         state = make_state()

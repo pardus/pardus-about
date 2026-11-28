@@ -150,7 +150,7 @@ tanımlanmış demektir.
 | Kimlik | Seviye | Kanıt | Önerilen tek adım | Geri alma |
 |---|---|---|---|---|
 | `legacy_boot` | bilgi | `state` | İşlem gerekmiyor; bu kipte Secure Boot kullanılamaz. | – |
-| `sb_off_chain_signed` | bilgi | `signature_present` | Secure Boot'u açabilirsiniz. | Açılmazsa BIOS'tan kapatın. |
+| `sb_off_chain_signed` | bilgi | `signature_present` | Dosyalarda imza bulundu ama geçerliliği doğrulanmadı; Secure Boot'u açmayı deneyebilirsiniz. | Açılmazsa BIOS'tan kapatın. |
 | `sb_off_shim_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_grub_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_kernel_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
@@ -158,7 +158,7 @@ tanımlanmış demektir.
 | `sb_on_grub_mok_hash` | bilgi | `booted_with_secure_boot` | GRUB güncellemesinden sonra, yeniden başlatmadan önce bu sayfayı kontrol edin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
 | `sb_on_grub_changed` | uyarı | `signature_absent` | Bir sonraki açılış başarısız olabilir; yeniden başlatmadan önce bunu bilin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
 | `sb_on_kernel_unsigned` | uyarı | `signature_absent` | Bir sonraki açılış başarısız olabilir; yeniden başlatmadan önce bunu bilin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
-| `shim_validation_disabled` | uyarı | `state` | GRUB ve çekirdek imzalıysa doğrulamayı yeniden açın; imzasızsa olduğu gibi bırakın. | `mokutil --disable-validation` |
+| `shim_validation_disabled` | uyarı | `state` | GRUB ve çekirdekte imza bulunduysa doğrulamayı yeniden açmayı deneyebilirsiniz (imzaların geçerliliği doğrulanmadı); imzasızsa olduğu gibi bırakın. | `mokutil --disable-validation` |
 | `setup_mode` | uyarı | `state` | BIOS'ta Secure Boot anahtarlarını fabrika ayarına döndürün. | BIOS'tan anahtarları yeniden silin. |
 | `grub_sbat_revoked` | uyarı | `state` | Secure Boot'u açmayın; açıksa yeniden başlatmadan önce sistemi güncelleyin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
 | `esp_not_checked` | bilgi | `null` | Tam sonuç için "EFI bölümünü de incele"ye basın. | – |
@@ -173,7 +173,7 @@ Koşullar:
 | `sb_off_shim_unsigned` | Secure Boot kapalı, shim imzasız |
 | `sb_off_grub_unsigned` | Secure Boot kapalı, GRUB imzasız |
 | `sb_off_kernel_unsigned` | Secure Boot kapalı, çekirdek imzasız |
-| `sb_on_chain_ok` | Açılış Secure Boot ile yapıldı **ve** diskteki GRUB ile çekirdek imzalı |
+| `sb_on_chain_ok` | Açılış Secure Boot ile yapıldı, shim doğrulaması açık (`validation_disabled` `false`) **ve** diskteki GRUB ile çekirdek imzalı |
 | `sb_on_grub_mok_hash` | Secure Boot açık, GRUB imzasız ama Authenticode özeti `MokListRT`'de |
 | `sb_on_grub_changed` | Secure Boot açık, GRUB imzasız ve özeti `MokListRT`'de yok (açılıştan sonra diskteki GRUB değişmiş olmalı) |
 | `sb_on_kernel_unsigned` | Secure Boot açık, çalışan çekirdeğin diskteki dosyası imzasız (açılıştan sonra değişmiş olmalı) |
@@ -228,9 +228,30 @@ Birleştirme kuralları:
 12. **Sıra.** Bulgular en ciddiden en hafife sıralanır (`warning`,
     `info`, `ok`); arayüz listeyi bu sırayla gösterebilir.
 
+28 Kasım 2026 akşamı, kod incelemesinden sonra eklenenler:
+
+13. **`validation_disabled` `null` ise `sb_on_chain_ok` üretilmez.**
+    "Secure Boot ile açıldı" yalnızca shim'in kendisini kanıtlar; GRUB
+    ve çekirdeğin doğrulandığını ancak shim doğrulaması açıksa söyler.
+    Bunu bilmeden "sağlıklı" demek, kural 9'un mantığına ve `null` =
+    bilinmiyor ilkesine aykırı olurdu: kullanıcı aynı ekranda hem
+    "kontrol edilemedi" hem "her şey yolunda" görürdü. İmzasız GRUB ve
+    çekirdek bulguları yine üretilir, çünkü onlar diskte doğrudan
+    görülen bir eksikliğe dayanır.
+14. **SBAT kısmi okunmaz.** GRUB'un `.sbat` bölümünde okunamayan tek
+    bir satır bile varsa bölümün tamamı `null` sayılır; bölüm okunsa
+    da `grub` satırı yoksa `check_unavailable` (konu `grub_sbat`) çıkar.
+    Bozuk satırı atlamak, o satırdaki bileşeni iptal kontrolünden
+    sessizce düşürür ve yanlış bir "iptal yok" sonucu verirdi.
+15. **Secure Boot kapalı ve shim imzasızsa** `sb_off_shim_unsigned`
+    üretilir. Bu bulgu olmadan durum boş bir "sağlıklı" ekranı
+    veriyordu, çünkü `sb_off_chain_signed` üç dosyanın da imzalı
+    olmasını ister ve shim için ayrı bir kural yoktu.
+
 `check_unavailable` için kullanılan `subject` değerleri: `SecureBoot`,
 `SetupMode`, `MokSBStateRT`, `MokListRT`, `SbatLevelRT`, `kernel`, `grub`,
-`shim`, `grub_sbat` (GRUB'da `.sbat` bölümü yok).
+`shim`, `grub_sbat` (GRUB'da `.sbat` bölümü yok, okunamıyor ya da `grub`
+satırı içermiyor).
 
 Test ve demo kuralı: her bulgu kimliği için `tests/fixtures/roots/`
 altında en az bir sahte kök dizin bulunur (#8). Böylece her senaryo
@@ -292,6 +313,13 @@ ele alınır; o işlev sertifikayı zaten ayrıştırmak zorunda.
 
 Sonucu: ilk sürümün mesajları "imzalı" der, "geçerli imzalı" ya da
 "Microsoft tarafından imzalı" demez. `evidence` alanı bunu zorunlu kılar.
+Öneri metinleri de buna uyar: imza bulunduğunda bile "Secure Boot'u
+açabilirsiniz" denmez, "imza bulundu ama geçerliliği doğrulanmadı,
+açmayı deneyebilirsiniz" denir; geri alma adımı (BIOS'tan kapatmak) her
+zaman yanında verilir. Kriptografik doğrulama (imzanın firmware'in `db`
+anahtarlarına kadar zincirlenmesi) bu sürümün kapsamı dışında kalır;
+`db` değişkenlerini ve X.509 zincirini ayrıştırmak ayrı bir iş ve root
+altında büyüyen bir saldırı yüzeyi demek.
 
 ### 3. Rapor özeti arşive `boot_health.json` olarak eklenir
 
@@ -387,8 +415,8 @@ olur, aksi hâlde `null`.
 
 | Alan | Değişken okundu | Değişken yok | Okunamadı / bozuk |
 |---|---|---|---|
-| `firmware.secure_boot` | değeri | `false` | `null` |
-| `firmware.setup_mode` | değeri | `false` | `null` |
+| `firmware.secure_boot` | değeri | `false` (efivars dizini yoksa `null`) | `null` |
+| `firmware.setup_mode` | değeri | `false` (efivars dizini yoksa `null`) | `null` |
 | `shim.validation_disabled` | değeri | shim açtıysa `false`, yoksa `null` | `null` |
 | `shim.mok_hashes` | özet listesi | `null` | `null` |
 | `shim.sbat_level` | sözlük | `null` | `null` |
@@ -396,15 +424,31 @@ olur, aksi hâlde `null`.
 - **`SecureBoot` yoksa `false`.** Değişken UEFI 2.3.1'den beri
   standarttır; yokluğu firmware'in Secure Boot desteklemediğini, yani
   kapalı olduğunu gösterir. `null` seçilseydi Secure Boot desteği olmayan
-  sanal makinelerde boş yere "kontrol yapılamadı" çıkardı.
+  sanal makinelerde boş yere "kontrol yapılamadı" çıkardı. Ancak bu
+  yalnızca `/sys/firmware/efi/efivars` dizini varken geçerlidir: dizin
+  yoksa (efivarfs bağlanmamış) hiçbir değişken okunamamıştır, yokluk bir
+  şey söylemez ve değer `null` olur. Aksi hâlde kullanıcı yanlış bir
+  "Secure Boot kapalı" sonucu görürdü.
 - **"Shim açtı" = `MokListRT` okunabildi.** shim her açılışta bu
   değişkeni oluşturur. shim olmadan açılmış bir sistemde
   `MokSBStateRT`'nin yokluğu bir şey söylemez.
 - **`firmware.uefi`** `/sys/firmware/efi` klasörünün varlığıdır.
 - **Çekirdek** çalışan çekirdektir: `/boot/vmlinuz-<uname -r>`. Canlı
-  oturumda (`/proc/cmdline` içinde `boot=live`) `/boot` boş olduğu için
-  `/run/live/medium/live/vmlinuz` okunur; orada yoksa `/boot`'a
-  dönülür. `/proc/cmdline` okunamazsa `live_session` `null` olur.
+  oturumda (`/proc/cmdline` içinde `boot=live`) GRUB'un yüklediği
+  çekirdek `/run/live/medium/live/` altındadır. Sıra: çalışan sürümün
+  adını taşıyan `vmlinuz-<uname -r>`, sonra Debian live'ın kullandığı
+  düz `vmlinuz`, sonra tek bir `vmlinuz*` dosyası varsa o.
+- **Canlı oturumda `/boot`'a dönülmez.** Çekirdek orada bulunamazsa ya
+  da birden fazla aday olup hiçbiri çalışan sürümle eşleşmezse durum
+  `missing` olur ve kural motoru `check_unavailable` (konu `kernel`)
+  üretir. Gerekçe: canlı ortamdaki `/boot` dosyası GRUB'un yüklediği
+  çekirdek değildir; onu incelemek yanlış dosya hakkında hüküm vermek
+  olurdu. Önceki sürüm `/boot`'a dönüyordu; `null` = bilinmiyor
+  ilkesiyle çeliştiği için kaldırıldı (28 Kasım).
+- `/proc/cmdline` okunamazsa `live_session` `null` olur ve kurulu sistem
+  yolu (`/boot`) denenir. Bu dosya her kullanıcıya açıktır, pratikte
+  okunamaz olmaz; olursa da yol çalışan sürümün adıyla seçildiği için
+  başka bir çekirdek okunmaz.
 - **Paketler** `dpkg` çalıştırılmadan `/var/lib/dpkg/status` dosyasından
   okunur: alt süreç açılmaz ve testte sahte dosya verilebilir. Paketin
   `Status` satırının son kelimesi `installed` ise `true`, değilse

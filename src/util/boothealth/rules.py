@@ -177,7 +177,10 @@ def _secure_boot_on(boot, findings):
             findings.add("sb_on_grub_changed")
         return
 
-    if kernel is True:
+    # "Booted with Secure Boot" only vouches for GRUB and the kernel if
+    # shim verified them. With validation_disabled unknown we cannot say
+    # that, so no "healthy" claim; MokSBStateRT is reported unavailable.
+    if kernel is True and boot.validation_disabled is False:
         findings.add("sb_on_chain_ok")
 
 
@@ -219,6 +222,11 @@ def _sbat(boot, findings):
         return
     if boot.sbat_level is None:
         findings.unavailable("SbatLevelRT")
+        return
+    if not any(entry.get("component") == "grub" for entry in grub_sbat):
+        # Every GRUB lists itself; without that line the revocation of
+        # GRUB proper cannot be judged, so this is not a pass.
+        findings.unavailable("grub_sbat")
         return
 
     for entry in grub_sbat:
