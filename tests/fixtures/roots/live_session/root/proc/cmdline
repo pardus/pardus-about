@@ -1,0 +1,1 @@
+BOOT_IMAGE=/live/vmlinuz boot=live components quiet splash

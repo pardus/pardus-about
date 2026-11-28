@@ -1,0 +1,39 @@
+{
+  "kernel_release": "6.12.118+deb13-amd64",
+  "findings": [
+    "esp_not_checked"
+  ],
+  "checks": {
+    "esp": null
+  },
+  "state": {
+    "schema": 1,
+    "live_session": false,
+    "firmware": {
+      "uefi": true,
+      "secure_boot": false,
+      "setup_mode": false
+    },
+    "shim": {
+      "validation_disabled": false,
+      "mok_hashes": [],
+      "sbat_level": {}
+    },
+    "kernel": {
+      "path": "/boot/vmlinuz-6.12.118+deb13-amd64",
+      "status": "ok",
+      "pe": {
+        "signed": true,
+        "signature_count": 1,
+        "authenticode_sha256": "463843b6d28d7cd5afc7e250e572ffcc6091c52d9dcc388125add786e426c9a3",
+        "sbat": null,
+        "vendor_cert_present": null
+      }
+    },
+    "packages": {
+      "shim-signed": false,
+      "grub-efi-amd64-signed": false
+    },
+    "esp": null
+  }
+}

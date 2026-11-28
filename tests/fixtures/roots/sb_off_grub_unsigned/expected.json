@@ -1,0 +1,101 @@
+{
+  "kernel_release": "6.12.118+deb13-amd64",
+  "findings": [
+    "sb_off_grub_unsigned"
+  ],
+  "checks": {
+    "firmware.secure_boot": false,
+    "shim.validation_disabled": null,
+    "esp.files.grub.pe.signed": false,
+    "esp.files.shim.status": "missing",
+    "packages.grub-efi-amd64-signed": false
+  },
+  "state": {
+    "schema": 1,
+    "live_session": false,
+    "firmware": {
+      "uefi": true,
+      "secure_boot": false,
+      "setup_mode": false
+    },
+    "shim": {
+      "validation_disabled": null,
+      "mok_hashes": null,
+      "sbat_level": null
+    },
+    "kernel": {
+      "path": "/boot/vmlinuz-6.12.118+deb13-amd64",
+      "status": "ok",
+      "pe": {
+        "signed": true,
+        "signature_count": 1,
+        "authenticode_sha256": "463843b6d28d7cd5afc7e250e572ffcc6091c52d9dcc388125add786e426c9a3",
+        "sbat": null,
+        "vendor_cert_present": null
+      }
+    },
+    "packages": {
+      "shim-signed": false,
+      "grub-efi-amd64-signed": false
+    },
+    "esp": {
+      "path": "/boot/efi",
+      "files": [
+        {
+          "role": "shim",
+          "path": "/boot/efi/EFI/pardus/shimx64.efi",
+          "status": "missing",
+          "pe": null
+        },
+        {
+          "role": "grub",
+          "path": "/boot/efi/EFI/pardus/grubx64.efi",
+          "status": "ok",
+          "pe": {
+            "signed": false,
+            "signature_count": 0,
+            "authenticode_sha256": "f95df78f71933a53eae3fc6ca15d33c4d969d7f412169db32b6b3c2ae8eda0a3",
+            "sbat": [
+              {
+                "component": "sbat",
+                "generation": 1
+              },
+              {
+                "component": "grub",
+                "generation": 5
+              },
+              {
+                "component": "grub.debian",
+                "generation": 5
+              },
+              {
+                "component": "grub.pardus",
+                "generation": 5
+              },
+              {
+                "component": "grub.debian13",
+                "generation": 1
+              },
+              {
+                "component": "grub.pardus25",
+                "generation": 1
+              },
+              {
+                "component": "grub.peimage",
+                "generation": 2
+              }
+            ],
+            "vendor_cert_present": null
+          }
+        },
+        {
+          "role": "fallback",
+          "path": "/boot/efi/EFI/BOOT/BOOTX64.EFI",
+          "status": "missing",
+          "pe": null
+        }
+      ],
+      "errors": []
+    }
+  }
+}

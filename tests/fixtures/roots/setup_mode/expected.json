@@ -1,0 +1,128 @@
+{
+  "kernel_release": "6.12.118+deb13-amd64",
+  "findings": [
+    "setup_mode"
+  ],
+  "checks": {
+    "firmware.setup_mode": true,
+    "firmware.secure_boot": false
+  },
+  "state": {
+    "schema": 1,
+    "live_session": false,
+    "firmware": {
+      "uefi": true,
+      "secure_boot": false,
+      "setup_mode": true
+    },
+    "shim": {
+      "validation_disabled": false,
+      "mok_hashes": [],
+      "sbat_level": {}
+    },
+    "kernel": {
+      "path": "/boot/vmlinuz-6.12.118+deb13-amd64",
+      "status": "ok",
+      "pe": {
+        "signed": true,
+        "signature_count": 1,
+        "authenticode_sha256": "463843b6d28d7cd5afc7e250e572ffcc6091c52d9dcc388125add786e426c9a3",
+        "sbat": null,
+        "vendor_cert_present": null
+      }
+    },
+    "packages": {
+      "shim-signed": true,
+      "grub-efi-amd64-signed": true
+    },
+    "esp": {
+      "path": "/boot/efi",
+      "files": [
+        {
+          "role": "shim",
+          "path": "/boot/efi/EFI/pardus/shimx64.efi",
+          "status": "ok",
+          "pe": {
+            "signed": true,
+            "signature_count": 2,
+            "authenticode_sha256": "6d5916fafa3bcaa7ccd992ce1a6c384485a75bb13ffc855bb9955f1fc3afd363",
+            "sbat": [
+              {
+                "component": "sbat",
+                "generation": 1
+              },
+              {
+                "component": "shim",
+                "generation": 4
+              },
+              {
+                "component": "shim.debian",
+                "generation": 1
+              }
+            ],
+            "vendor_cert_present": true
+          }
+        },
+        {
+          "role": "grub",
+          "path": "/boot/efi/EFI/pardus/grubx64.efi",
+          "status": "ok",
+          "pe": {
+            "signed": true,
+            "signature_count": 1,
+            "authenticode_sha256": "a1c0dd26a0c192f9fa28fe8016daeb153f15b08d451182c6e9b62a81293bc7b3",
+            "sbat": [
+              {
+                "component": "sbat",
+                "generation": 1
+              },
+              {
+                "component": "grub",
+                "generation": 7
+              },
+              {
+                "component": "grub.debian",
+                "generation": 5
+              },
+              {
+                "component": "grub.debian13",
+                "generation": 1
+              },
+              {
+                "component": "grub.peimage",
+                "generation": 2
+              }
+            ],
+            "vendor_cert_present": null
+          }
+        },
+        {
+          "role": "fallback",
+          "path": "/boot/efi/EFI/BOOT/BOOTX64.EFI",
+          "status": "ok",
+          "pe": {
+            "signed": true,
+            "signature_count": 2,
+            "authenticode_sha256": "6d5916fafa3bcaa7ccd992ce1a6c384485a75bb13ffc855bb9955f1fc3afd363",
+            "sbat": [
+              {
+                "component": "sbat",
+                "generation": 1
+              },
+              {
+                "component": "shim",
+                "generation": 4
+              },
+              {
+                "component": "shim.debian",
+                "generation": 1
+              }
+            ],
+            "vendor_cert_present": true
+          }
+        }
+      ],
+      "errors": []
+    }
+  }
+}

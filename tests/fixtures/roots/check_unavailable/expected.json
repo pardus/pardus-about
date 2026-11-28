@@ -1,0 +1,82 @@
+{
+  "kernel_release": "6.12.118+deb13-amd64",
+  "findings": [
+    "check_unavailable"
+  ],
+  "checks": {
+    "shim.sbat_level": null,
+    "esp.files.grub.status": "malformed"
+  },
+  "state": {
+    "schema": 1,
+    "live_session": false,
+    "firmware": {
+      "uefi": true,
+      "secure_boot": false,
+      "setup_mode": false
+    },
+    "shim": {
+      "validation_disabled": false,
+      "mok_hashes": [],
+      "sbat_level": null
+    },
+    "kernel": {
+      "path": "/boot/vmlinuz-6.12.118+deb13-amd64",
+      "status": "ok",
+      "pe": {
+        "signed": true,
+        "signature_count": 1,
+        "authenticode_sha256": "463843b6d28d7cd5afc7e250e572ffcc6091c52d9dcc388125add786e426c9a3",
+        "sbat": null,
+        "vendor_cert_present": null
+      }
+    },
+    "packages": {
+      "shim-signed": true,
+      "grub-efi-amd64-signed": true
+    },
+    "esp": {
+      "path": "/boot/efi",
+      "files": [
+        {
+          "role": "shim",
+          "path": "/boot/efi/EFI/pardus/shimx64.efi",
+          "status": "ok",
+          "pe": {
+            "signed": true,
+            "signature_count": 2,
+            "authenticode_sha256": "6d5916fafa3bcaa7ccd992ce1a6c384485a75bb13ffc855bb9955f1fc3afd363",
+            "sbat": [
+              {
+                "component": "sbat",
+                "generation": 1
+              },
+              {
+                "component": "shim",
+                "generation": 4
+              },
+              {
+                "component": "shim.debian",
+                "generation": 1
+              }
+            ],
+            "vendor_cert_present": true
+          }
+        },
+        {
+          "role": "grub",
+          "path": "/boot/efi/EFI/pardus/grubx64.efi",
+          "status": "malformed",
+          "pe": null
+        },
+        {
+          "role": "fallback",
+          "path": "/boot/efi/EFI/BOOT/BOOTX64.EFI",
+          "status": "missing",
+          "pe": null
+        }
+      ],
+      "errors": []
+    }
+  }
+}
