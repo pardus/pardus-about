@@ -65,12 +65,15 @@ def is_live_session(root="/"):
 
 
 def collect_firmware(root, variables):
+    # SecureBoot and SetupMode are standard since UEFI 2.3.1. If they
+    # are absent from a mounted efivarfs the firmware has no Secure Boot,
+    # so it is off. Without efivarfs we read nothing, so we know nothing.
+    mounted = os.path.isdir(_join(root, efivars.EFIVARS_DIR))
+    when_missing = False if mounted else None
     return {
         "uefi": os.path.isdir(_join(root, EFI_DIR)),
-        # SecureBoot and SetupMode are standard since UEFI 2.3.1. If they
-        # are absent the firmware has no Secure Boot, so it is off.
-        "secure_boot": _flag(variables["SecureBoot"], False),
-        "setup_mode": _flag(variables["SetupMode"], False),
+        "secure_boot": _flag(variables["SecureBoot"], when_missing),
+        "setup_mode": _flag(variables["SetupMode"], when_missing),
     }
 
 

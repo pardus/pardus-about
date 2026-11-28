@@ -150,6 +150,15 @@ class FirmwareTests(CollectTestCase):
         self.assertFalse(firmware["secure_boot"])
         self.assertFalse(firmware["setup_mode"])
 
+    def test_efivarfs_not_mounted_is_null(self):
+        # /sys/firmware/efi exists but efivars is empty: a missing
+        # SecureBoot says nothing here, so it must not read as "off".
+        os.rmdir(self.root.vars_dir)
+        firmware = self.collect()["firmware"]
+        self.assertTrue(firmware["uefi"])
+        self.assertIsNone(firmware["secure_boot"])
+        self.assertIsNone(firmware["setup_mode"])
+
     def test_unreadable_secure_boot_is_null(self):
         self.root.make_unreadable("SecureBoot", efivars.GLOBAL_GUID)
         self.assertIsNone(self.collect()["firmware"]["secure_boot"])
