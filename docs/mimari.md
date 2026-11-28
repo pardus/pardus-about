@@ -151,6 +151,7 @@ tanımlanmış demektir.
 |---|---|---|---|---|
 | `legacy_boot` | bilgi | `state` | İşlem gerekmiyor; bu kipte Secure Boot kullanılamaz. | – |
 | `sb_off_chain_signed` | bilgi | `signature_present` | Dosyalarda imza bulundu ama geçerliliği doğrulanmadı; Secure Boot'u açmayı deneyebilirsiniz. | Açılmazsa BIOS'tan kapatın. |
+| `sb_off_no_shim` | bilgi | `state` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_shim_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_grub_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_kernel_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
@@ -170,6 +171,7 @@ Koşullar:
 |---|---|
 | `legacy_boot` | `/sys/firmware/efi` yok |
 | `sb_off_chain_signed` | Secure Boot kapalı; shim, GRUB ve çekirdek imzalı |
+| `sb_off_no_shim` | Secure Boot kapalı; ESP okundu ve `EFI/pardus/shimx64.efi` yok (`missing`) |
 | `sb_off_shim_unsigned` | Secure Boot kapalı, shim imzasız |
 | `sb_off_grub_unsigned` | Secure Boot kapalı, GRUB imzasız |
 | `sb_off_kernel_unsigned` | Secure Boot kapalı, çekirdek imzasız |
@@ -248,10 +250,32 @@ Birleştirme kuralları:
     veriyordu, çünkü `sb_off_chain_signed` üç dosyanın da imzalı
     olmasını ister ve shim için ayrı bir kural yoktu.
 
+28 Kasım 2026 gecesi, gerçek Pardus 25.2 kurulumundan sonra eklenen
+(`docs/pardus-dogrulama.md`):
+
+16. **shim yoksa bu bir bilgidir, "kontrol edilemedi" değil.** Secure
+    Boot kapalıyken ESP okunduysa ve shim dosyası yoksa
+    `sb_off_no_shim` üretilir; shim için `check_unavailable` çıkmaz ve
+    `sb_off_chain_signed` üretilmez. Yardımcı araç ESP bağlı değilken
+    `unreadable` yazar, `missing` yalnızca dosya gerçekten yokken gelir;
+    bu yüzden bu durum kesin bir gözlemdir. Gerekçe: varsayılan Pardus
+    25.2 kurulumunda ESP'de shim hiç yok. "Kontrol edilemedi" demek her
+    Pardus kullanıcısına yanlış bir belirsizlik gösterirdi. Seviye
+    `info`, çünkü asıl uyarıyı yanındaki `sb_off_grub_unsigned` verir.
+    Secure Boot açıkken bu bulgu üretilmez: sistem açılmışsa zincir
+    shim'siz de çalışıyordur ve önerilecek bir adım yoktur.
+17. **"Debian'ın imzalı GRUB'unu kurun" önerilmez.** Pardus
+    `grub-efi-amd64-signed` paketini boş bir paketle değiştiriyor ve bu
+    paketin sürümü Debian'ınkinden büyük. Debian'ın paketini elle kurmak
+    Pardus'un değiştirdiği GRUB'un yerine Debian'ınkini koyar ve ilk
+    güncellemede boş paket geri gelir. Bu, karar 5'teki "tek ve geri
+    alınabilir adım" ilkesine uymaz; modülün okuma-yalnız kapsamının da
+    dışındadır. Durum bilinen kısıtlar arasında belgelenir (#27).
+
 `check_unavailable` için kullanılan `subject` değerleri: `SecureBoot`,
 `SetupMode`, `MokSBStateRT`, `MokListRT`, `SbatLevelRT`, `kernel`, `grub`,
-`shim`, `grub_sbat` (GRUB'da `.sbat` bölümü yok, okunamıyor ya da `grub`
-satırı içermiyor).
+`shim` (okunamıyor ya da bozuk; yoksa kural 16), `grub_sbat` (GRUB'da
+`.sbat` bölümü yok, okunamıyor ya da `grub` satırı içermiyor).
 
 Test ve demo kuralı: her bulgu kimliği için `tests/fixtures/roots/`
 altında en az bir sahte kök dizin bulunur (#8). Böylece her senaryo
@@ -263,9 +287,10 @@ gerektirmeden gösterilebilir.
 - Önerideki "Secure Boot kapalı, GRUB veya çekirdek imzasız" senaryosu
   ikiye bölündü (`sb_off_grub_unsigned`, `sb_off_kernel_unsigned`), çünkü
   iki durumun nedeni ve çözümü farklı.
-- Önerideki tabloda olmayan beş bulgu eklendi: `sb_on_grub_changed`,
+- Önerideki tabloda olmayan altı bulgu eklendi: `sb_on_grub_changed`,
   `sb_on_kernel_unsigned` (28 Kasım), `sb_off_shim_unsigned` (28 Kasım;
   yoksa imzasız shim boş bir "sağlıklı" sonuç veriyordu),
+  `sb_off_no_shim` (28 Kasım; varsayılan Pardus kurulumunda shim yok),
   `esp_not_checked`, `check_unavailable`.
 - `evidence` alanına `booted_with_secure_boot` ve `state` değerleri
   eklendi.
@@ -460,11 +485,12 @@ olur, aksi hâlde `null`.
 
 - Sahte kök dizinlerle 30 test geçiyor: Legacy, UEFI, canlı oturum;
   yukarıdaki tablonun her hücresi; okunamayan ve bozuk çekirdek.
-- **Gerçek sistemde doğrulanacaklar (#7):** paket adlarının
-  (`shim-signed`, `grub-efi-amd64-signed`) Pardus 25.2'de aynı olduğu;
-  Pardus canlı USB'sinde çekirdeğin `/run/live/medium/live/` altındaki
-  adı; `/boot/vmlinuz-*` dosyasının normal kullanıcıya okunabilir
-  olduğu.
+- **Pardus 25.2 kurulu sistemde doğrulandı (28 Kasım,
+  `docs/pardus-dogrulama.md`):** paket adları Debian'dakiyle aynı;
+  `/boot/vmlinuz-*` herkese okunabilir (`-rw-r--r--`), yani çekirdek
+  yardımcı araç olmadan incelenebiliyor.
+- **Henüz doğrulanmadı:** Pardus canlı USB'sinde çekirdeğin
+  `/run/live/medium/live/` altındaki adı.
 
 ## Testleri çalıştırma
 

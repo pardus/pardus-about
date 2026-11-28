@@ -28,6 +28,7 @@ EVIDENCE_STATE = "state"
 FINDINGS = {
     "legacy_boot": (LEVEL_INFO, EVIDENCE_STATE),
     "sb_off_chain_signed": (LEVEL_INFO, EVIDENCE_PRESENT),
+    "sb_off_no_shim": (LEVEL_INFO, EVIDENCE_STATE),
     "sb_off_shim_unsigned": (LEVEL_WARNING, EVIDENCE_ABSENT),
     "sb_off_grub_unsigned": (LEVEL_WARNING, EVIDENCE_ABSENT),
     "sb_off_kernel_unsigned": (LEVEL_WARNING, EVIDENCE_ABSENT),
@@ -105,6 +106,15 @@ class _Boot:
                 return _pe_of(entry)
         return None
 
+    def esp_status(self, role):
+        """File status reported by the helper, or None if not read."""
+        if self.esp is None:
+            return None
+        for entry in self.esp.get("files") or []:
+            if entry.get("role") == role:
+                return entry.get("status")
+        return None
+
     def signed(self, name):
         """(True/False/None, reason) for "kernel", "grub" or "shim"."""
         info = getattr(self, name + "_pe")
@@ -132,7 +142,14 @@ def _report_unknown(findings, reason):
 def _secure_boot_off(boot, findings):
     results = {name: boot.signed(name) for name in ("shim", "grub", "kernel")}
 
-    if results["shim"][0] is False:
+    # "missing" comes only from a mounted, readable ESP (the helper says
+    # "unreadable" otherwise), so this is a fact, not an unknown. A stock
+    # Pardus 25.2 install has no shim on the ESP (docs/pardus-dogrulama.md).
+    shim_absent = boot.esp_status("shim") == "missing"
+    if shim_absent:
+        findings.add("sb_off_no_shim")
+        del results["shim"]
+    elif results["shim"][0] is False:
         findings.add("sb_off_shim_unsigned")
     if results["grub"][0] is False:
         findings.add("sb_off_grub_unsigned")
@@ -143,7 +160,8 @@ def _secure_boot_off(boot, findings):
     for name in unknown:
         _report_unknown(findings, results[name][1])
 
-    if all(value is True for value, _ in results.values()):
+    if not shim_absent and all(value is True
+                               for value, _ in results.values()):
         findings.add("sb_off_chain_signed")
 
 

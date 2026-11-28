@@ -149,6 +149,32 @@ class ScenarioTests(RulesTestCase):
             ["sb_off_grub_unsigned", "sb_off_kernel_unsigned"],
         )
 
+    def test_sb_off_no_shim(self):
+        # The ESP was read and shimx64.efi is not there: a fact, not an
+        # unknown, so no check_unavailable for shim.
+        self.assertFindings(make_state(secure_boot=False, shim="missing"),
+                            ["sb_off_no_shim"])
+
+    def test_stock_pardus_25_2_install(self):
+        # What a default install showed on 28 Nov 2026
+        # (docs/pardus-dogrulama.md): no shim, GRUB built locally and
+        # unsigned, Debian kernel signed, shim never ran.
+        state = make_state(secure_boot=False, shim="missing", grub=False,
+                           shim__validation_disabled=None,
+                           shim__mok_hashes=None, shim__sbat_level=None)
+        result = self.evaluate(state)
+        self.assertEqual(result["overall"], "warning")
+        self.assertEqual(sorted(i for i in ids(result)
+                                if i != "check_unavailable"),
+                         ["sb_off_grub_unsigned", "sb_off_no_shim"])
+        self.assertNotIn("shim", unavailable_subjects(result))
+
+    def test_unreadable_shim_is_still_unknown(self):
+        result = self.evaluate(make_state(secure_boot=False,
+                                          shim="unreadable"))
+        self.assertIn("shim", unavailable_subjects(result))
+        self.assertNotIn("sb_off_no_shim", ids(result))
+
     def test_sb_off_shim_unsigned(self):
         # Without this the result would be an empty "ok" screen.
         self.assertFindings(make_state(secure_boot=False, shim=False),
