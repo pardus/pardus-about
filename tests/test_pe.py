@@ -58,6 +58,31 @@ class SectionTests(unittest.TestCase):
             {"component": "grub.pardus", "generation": 2},
         ])
 
+    def _patch(self, data, offset, fmt, value):
+        data = bytearray(data)
+        struct.pack_into(fmt, data, offset, value)
+        return bytes(data)
+
+    def test_data_directories_beyond_optional_header(self):
+        # NumberOfRvaAndSizes = 100 would run 100 * 8 bytes past the
+        # 240-byte PE32+ optional header into the section table.
+        data = self._patch(build_pe(), 64 + 24 + 112 - 4, "<I", 100)
+        with self.assertRaises(pe.PEError):
+            pe.parse(data)
+
+    def test_optional_header_too_small_for_its_directories(self):
+        # SizeOfOptionalHeader (COFF offset 16) shrunk below 112 + 16 * 8.
+        data = self._patch(build_pe(), 64 + 4 + 16, "<H", 200)
+        with self.assertRaises(pe.PEError):
+            pe.parse(data)
+
+    def test_bad_directories_are_malformed_not_a_crash(self):
+        data = self._patch(build_pe(), 64 + 24 + 112 - 4, "<I", 0xFFFFFFFF)
+        with tempfile.NamedTemporaryFile(suffix=".efi") as f:
+            f.write(data)
+            f.flush()
+            self.assertEqual(pe.inspect_file(f.name)["status"], "malformed")
+
     def test_missing_sbat_is_none(self):
         self.assertIsNone(pe.parse(build_pe())["sbat"])
 
