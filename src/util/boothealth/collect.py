@@ -95,27 +95,42 @@ def collect_shim(variables):
     }
 
 
-def _live_kernel(root):
-    """Relative path of the kernel on a live medium, or None."""
+def _live_kernel(root, kernel_release):
+    """Relative path of the running kernel on a live medium, or None.
+
+    Preference: the file named for the running release, then the plain
+    "vmlinuz" Debian live uses, then the only vmlinuz* file if there is
+    exactly one. Several candidates and no match: we cannot tell which
+    one is running, so None.
+    """
     directory = _join(root, LIVE_KERNEL_DIR)
     try:
-        names = sorted(os.listdir(directory))
+        names = os.listdir(directory)
     except OSError:
         return None
-    if "vmlinuz" in names:
-        return os.path.join(LIVE_KERNEL_DIR, "vmlinuz")
-    for name in names:
-        if name.startswith("vmlinuz"):
+    for name in ("vmlinuz-" + kernel_release, "vmlinuz"):
+        if name in names:
             return os.path.join(LIVE_KERNEL_DIR, name)
+    candidates = [name for name in names if name.startswith("vmlinuz")]
+    if len(candidates) == 1:
+        return os.path.join(LIVE_KERNEL_DIR, candidates[0])
     return None
 
 
 def collect_kernel(root, kernel_release, live_session):
     """Signature status of the kernel the system is running."""
-    relative = None
     if live_session:
-        relative = _live_kernel(root)
-    if relative is None:
+        relative = _live_kernel(root, kernel_release)
+        if relative is None:
+            # No fallback to /boot: that file is not what GRUB loaded in
+            # a live session, so reading it would judge the wrong kernel.
+            return {
+                "path": _system_path(os.path.join(LIVE_KERNEL_DIR,
+                                                  "vmlinuz")),
+                "status": pe.STATUS_MISSING,
+                "pe": None,
+            }
+    else:
         relative = os.path.join(BOOT_DIR, "vmlinuz-" + kernel_release)
 
     result = pe.inspect_file(_join(root, relative))

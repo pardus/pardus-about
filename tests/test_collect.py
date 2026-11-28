@@ -266,11 +266,38 @@ class LiveSessionTests(CollectTestCase):
         self.assertEqual(self.collect()["kernel"]["path"],
                          "/run/live/medium/live/vmlinuz-" + RELEASE)
 
-    def test_live_session_without_medium_falls_back_to_boot(self):
+    def test_live_session_without_medium_does_not_use_boot(self):
+        # /boot holds a kernel too, but not the one GRUB loaded.
         self.root.cmdline("boot=live")
         self.root.kernel()
+        kernel = self.collect()["kernel"]
+        self.assertEqual(kernel["status"], "missing")
+        self.assertIsNone(kernel["pe"])
+
+    def _live_file(self, name, signatures=1):
+        self.root.write_file(
+            os.path.join("run", "live", "medium", "live", name),
+            build_pe(signatures=signatures),
+        )
+
+    def test_live_kernel_matching_release_wins(self):
+        self.root.cmdline("boot=live")
+        self._live_file("vmlinuz-1.0.0-old", signatures=0)
+        self._live_file("vmlinuz-" + RELEASE, signatures=1)
         self.assertEqual(self.collect()["kernel"]["path"],
-                         "/boot/vmlinuz-" + RELEASE)
+                         "/run/live/medium/live/vmlinuz-" + RELEASE)
+
+    def test_several_live_kernels_without_match_is_unknown(self):
+        self.root.cmdline("boot=live")
+        self._live_file("vmlinuz-1.0.0-a")
+        self._live_file("vmlinuz-1.0.0-b")
+        self.assertEqual(self.collect()["kernel"]["status"], "missing")
+
+    def test_single_live_kernel_with_other_name_is_used(self):
+        self.root.cmdline("boot=live")
+        self._live_file("vmlinuz-1.0.0-only")
+        self.assertEqual(self.collect()["kernel"]["path"],
+                         "/run/live/medium/live/vmlinuz-1.0.0-only")
 
     def test_similar_word_is_not_live(self):
         self.root.cmdline("root=/dev/sda1 noboot=live")
