@@ -113,6 +113,45 @@ g/usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed 1472 bayt imza
 girdisinden okundu; `pe.py`'nin `signature_count` için baktığı tablo
 budur.)
 
+### Güncelleme sonrası
+
+Aynı akşam `sudo apt update`, `sudo apt full-upgrade` ve yeniden
+başlatmadan sonra aynı kontroller tekrarlandı:
+
+```
+$ ls -l /boot/vmlinuz-*
+-rw-r--r-- 1 root root 12179392 Kas 20 20:06 /boot/vmlinuz-6.12.118+deb13-amd64
+-rw-r--r-- 1 root root 12122048 Tem  4 21:24 /boot/vmlinuz-6.12.95+deb13-amd64
+
+$ sudo ls -lR /boot/efi/EFI
+/boot/efi/EFI/BOOT:
+-rwx------ 1 root root 147456 Kas 28 22:58 BOOTX64.EFI
+/boot/efi/EFI/pardus:
+-rwx------ 1 root root 147456 Kas 28 22:58 grubx64.efi
+
+$ efibootmgr -v
+BootCurrent: 0003
+Boot0003* pardus  HD(1,GPT,...)/File(\EFI\pardus\grubx64.efi)
+
+$ dpkg -l shim-signed grub-efi-amd64-signed | cat
+un  grub-efi-amd64-signed <yok>
+ii  shim-signed:amd64     1.51~1+deb13u1+16.1-2~deb13u1
+
+$ apt-cache policy grub-efi-amd64-signed      (apt update sonrası)
+  Kurulu: (hiçbiri)
+  Aday:   2.12-9+deb13u4pardus1
+     1+2.12+9+deb13u4  500  .../pardus yirmibes-deb/main
+
+$ mokutil --sb-state
+SecureBoot disabled
+```
+
+Güncelleme yeni bir çekirdek (6.12.118) getirdi; o da herkese
+okunabilir. GRUB güncellemesi `grub-install`'u yeniden çalıştırdı:
+ESP'deki iki dosya 22:58'de yeniden yazıldı, ama yine imzasız ve yine
+shim'siz. Güncel depoda da aday hâlâ boş paket. Güncelleme sonrası
+sistem `guncel` adlı anlık görüntüye kaydedildi.
+
 ## Sonuçlar
 
 1. **Varsayılan kurulumda Secure Boot zinciri yok.** Firmware doğrudan
@@ -134,7 +173,12 @@ budur.)
    uyguluyor (ISO'daki GRUB'un SBAT bölümünde `grub.pardus` satırı var);
    değiştirilmiş GRUB'u Debian imzalayamaz. Pardus'un bunu açıklayan
    resmi bir belgesi bulunamadı.
-4. **Kullanıcı açısından sonuç:** bu sistemde Secure Boot açılırsa
+4. **Güncellemeler bunu düzeltmiyor.** Tam güncellemeden sonra GRUB
+   ESP'ye yeniden kuruldu ama yine imzasız ve shim'siz; depodaki aday
+   paket de değişmedi. GRUB'a elle yapılan bir müdahalenin ilk GRUB
+   güncellemesinde üzerine yazılacağını da bu gösteriyor (kural 17'nin
+   gerekçelerinden biri).
+5. **Kullanıcı açısından sonuç:** bu sistemde Secure Boot açılırsa
    firmware imzasız GRUB'u reddeder ve sistem açılmaz. Pardus bunu
    kullanıcıya hiçbir yerde söylemiyor; modülün çözdüğü sorun budur.
 
