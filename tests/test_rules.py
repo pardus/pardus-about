@@ -149,9 +149,10 @@ class ScenarioTests(RulesTestCase):
             ["sb_off_grub_unsigned", "sb_off_kernel_unsigned"],
         )
 
-    def test_sb_off_unsigned_shim_is_not_chain_signed(self):
-        # No finding id covers an unsigned shim; listed in #27.
-        self.assertFindings(make_state(secure_boot=False, shim=False), [])
+    def test_sb_off_shim_unsigned(self):
+        # Without this the result would be an empty "ok" screen.
+        self.assertFindings(make_state(secure_boot=False, shim=False),
+                            ["sb_off_shim_unsigned"])
 
     def test_sb_on_chain_ok(self):
         result = self.evaluate(make_state())
@@ -352,16 +353,19 @@ class EspTests(RulesTestCase):
 
 class CombinationTests(RulesTestCase):
     def test_sb_off_findings_are_exclusive(self):
-        for grub in (True, False):
-            for kernel in (True, False):
-                with self.subTest(grub=grub, kernel=kernel):
-                    found = ids(self.evaluate(make_state(
-                        secure_boot=False, grub=grub, kernel=kernel
-                    )))
-                    signed = "sb_off_chain_signed" in found
-                    unsigned = ("sb_off_grub_unsigned" in found
-                                or "sb_off_kernel_unsigned" in found)
-                    self.assertNotEqual(signed, unsigned)
+        unsigned_ids = {"sb_off_shim_unsigned", "sb_off_grub_unsigned",
+                        "sb_off_kernel_unsigned"}
+        for shim in (True, False):
+            for grub in (True, False):
+                for kernel in (True, False):
+                    with self.subTest(shim=shim, grub=grub, kernel=kernel):
+                        found = set(ids(self.evaluate(make_state(
+                            secure_boot=False, shim=shim, grub=grub,
+                            kernel=kernel
+                        ))))
+                        signed = "sb_off_chain_signed" in found
+                        self.assertNotEqual(signed,
+                                            bool(found & unsigned_ids))
 
     def test_sb_on_findings_are_exclusive(self):
         exclusive = {"sb_on_chain_ok", "sb_on_grub_mok_hash",

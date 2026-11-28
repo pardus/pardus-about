@@ -28,6 +28,7 @@ EVIDENCE_STATE = "state"
 FINDINGS = {
     "legacy_boot": (LEVEL_INFO, EVIDENCE_STATE),
     "sb_off_chain_signed": (LEVEL_INFO, EVIDENCE_PRESENT),
+    "sb_off_shim_unsigned": (LEVEL_WARNING, EVIDENCE_ABSENT),
     "sb_off_grub_unsigned": (LEVEL_WARNING, EVIDENCE_ABSENT),
     "sb_off_kernel_unsigned": (LEVEL_WARNING, EVIDENCE_ABSENT),
     "sb_on_chain_ok": (LEVEL_OK, EVIDENCE_BOOTED),
@@ -131,6 +132,8 @@ def _report_unknown(findings, reason):
 def _secure_boot_off(boot, findings):
     results = {name: boot.signed(name) for name in ("shim", "grub", "kernel")}
 
+    if results["shim"][0] is False:
+        findings.add("sb_off_shim_unsigned")
     if results["grub"][0] is False:
         findings.add("sb_off_grub_unsigned")
     if results["kernel"][0] is False:

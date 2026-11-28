@@ -151,6 +151,7 @@ tanımlanmış demektir.
 |---|---|---|---|---|
 | `legacy_boot` | bilgi | `state` | İşlem gerekmiyor; bu kipte Secure Boot kullanılamaz. | – |
 | `sb_off_chain_signed` | bilgi | `signature_present` | Secure Boot'u açabilirsiniz. | Açılmazsa BIOS'tan kapatın. |
+| `sb_off_shim_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_grub_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_kernel_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_on_chain_ok` | sağlıklı | `booted_with_secure_boot` | İşlem gerekmiyor. | – |
@@ -169,6 +170,7 @@ Koşullar:
 |---|---|
 | `legacy_boot` | `/sys/firmware/efi` yok |
 | `sb_off_chain_signed` | Secure Boot kapalı; shim, GRUB ve çekirdek imzalı |
+| `sb_off_shim_unsigned` | Secure Boot kapalı, shim imzasız |
 | `sb_off_grub_unsigned` | Secure Boot kapalı, GRUB imzasız |
 | `sb_off_kernel_unsigned` | Secure Boot kapalı, çekirdek imzasız |
 | `sb_on_chain_ok` | Açılış Secure Boot ile yapıldı **ve** diskteki GRUB ile çekirdek imzalı |
@@ -184,8 +186,8 @@ Koşullar:
 Birleştirme kuralları:
 
 1. `legacy_boot` varsa başka hiçbir bulgu üretilmez.
-2. `sb_off_chain_signed` ile `sb_off_grub_unsigned` / `sb_off_kernel_unsigned`
-   birbirini dışlar. `sb_off_chain_signed` yalnızca üç dosyanın durumu da
+2. `sb_off_chain_signed` ile `sb_off_shim_unsigned` / `sb_off_grub_unsigned` /
+   `sb_off_kernel_unsigned` birbirini dışlar. `sb_off_chain_signed` yalnızca üç dosyanın durumu da
    biliniyorsa üretilir; biri bilinmiyorsa onun yerine `check_unavailable`
    çıkar.
 3. `sb_on_chain_ok`, `sb_on_grub_mok_hash` ve `sb_on_grub_changed` birbirini
@@ -210,7 +212,9 @@ Birleştirme kuralları:
    çıkar. GRUB ve shim için ayrıca `check_unavailable` üretilmez;
    `esp_not_checked` ikisini de kapsar.
 8. **`secure_boot` `null` ise** hiçbir `sb_*` bulgusu üretilmez;
-   `check_unavailable` (konu `SecureBoot`) çıkar. 4. kuraldaki bağımsız
+   `check_unavailable` (konu `SecureBoot`) çıkar. `/sys/firmware/efi`
+   var ama `efivars` dizini yoksa (efivarfs bağlı değil) `collect`
+   `SecureBoot` ve `SetupMode`'u `false` değil `null` yazar. 4. kuraldaki bağımsız
    bulgular yine değerlendirilir.
 9. **shim doğrulaması kapalıysa** (`validation_disabled` `true`) `sb_on_*`
    bulguları üretilmez. shim doğrulama yapmadıysa "Secure Boot ile
@@ -238,9 +242,10 @@ gerektirmeden gösterilebilir.
 - Önerideki "Secure Boot kapalı, GRUB veya çekirdek imzasız" senaryosu
   ikiye bölündü (`sb_off_grub_unsigned`, `sb_off_kernel_unsigned`), çünkü
   iki durumun nedeni ve çözümü farklı.
-- Önerideki tabloda olmayan dört bulgu eklendi: `sb_on_grub_changed`,
-  `sb_on_kernel_unsigned` (28 Kasım), `esp_not_checked`,
-  `check_unavailable`.
+- Önerideki tabloda olmayan beş bulgu eklendi: `sb_on_grub_changed`,
+  `sb_on_kernel_unsigned` (28 Kasım), `sb_off_shim_unsigned` (28 Kasım;
+  yoksa imzasız shim boş bir "sağlıklı" sonuç veriyordu),
+  `esp_not_checked`, `check_unavailable`.
 - `evidence` alanına `booted_with_secure_boot` ve `state` değerleri
   eklendi.
 
