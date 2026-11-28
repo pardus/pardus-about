@@ -263,6 +263,11 @@ $ find ~/pardus-about -user root
   tutarlı, yedek dosya GRUB'un kopyası.
 - **Yeni gözlem:** makinede derlenen GRUB'da `.sbat` bölümü yok
   (`sbat: null`). ISO'daki GRUB'da vardı (`grub.pardus` satırı dahil).
+- "shim yok" yalnızca beklenen yol (`EFI/pardus/shimx64.efi`) için
+  söylenebilir; yardımcı araç başka yollara bakmaz. Bu sistemde zincirde
+  shim olmadığı ayrıca `efibootmgr` (firmware doğrudan
+  `\EFI\pardus\grubx64.efi`'yi açıyor) ve `cmp` (yedek dosya GRUB'un
+  kopyası) ile doğrulandı.
 - Yardımcı araç root olarak çalıştı ama depoda root'a ait hiçbir dosya
   bırakmadı: "diske hiçbir şey yazmaz" kuralı tuttu.
 
@@ -291,10 +296,23 @@ Kullanıcı EFI bölümünün incelenmesine izin verdiğinde:
 - Ana teşhis doğru: "Secure Boot'u açmayın" (`sb_off_grub_unsigned`)
   ve bu kurulumda Secure Boot zinciri yok (`sb_off_no_shim`).
 - `check_unavailable` (konu `grub_sbat`) GRUB'da `.sbat` bölümü
-  olmadığı için çıktı; kural 14'e göre doğru davranış. Ancak shim'in
-  hiç olmadığı bir zincirde SBAT denetimi zaten uygulanmaz (SBAT'ı shim
-  denetler), bu yüzden bu satır kullanıcı için gereksiz bir "kontrol
-  edilemedi" olabilir. Açık karar olarak not edildi.
+  olmadığı için çıktı. Teknik olarak doğru, ama shim'in olmadığı bir
+  zincirde SBAT denetimi zaten uygulanmaz (SBAT'ı shim denetler); bu
+  satır kullanıcıya gereksiz bir "kontrol edilemedi" gösteriyordu. Bu
+  yüzden `mimari.md`'ye kural 18 eklendi: shim beklenen yolda yoksa SBAT
+  denetlenmez.
+
+Kural 18'den sonra, sanal makinede alınan aynı iki JSON çıktısı
+(`/tmp/state.json`, `/tmp/esp.json`) kural motoruna yeniden verildi:
+
+```
+{ "overall": "warning",
+  "findings": [
+    { "id": "sb_off_grub_unsigned", "level": "warning", "evidence": "signature_absent" },
+    { "id": "sb_off_no_shim", "level": "info", "evidence": "state" } ] }
+```
+
+ESP olmadan sonuç değişmedi (`esp_not_checked`).
 - İzin verilmediğinde çekirdek imzalı olduğu için hiçbir uyarı yok ve
   zincir hakkında iddiada bulunulmuyor (kural 6 ve 7).
 

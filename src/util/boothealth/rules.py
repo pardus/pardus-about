@@ -230,6 +230,11 @@ def _independent(boot, findings):
 
 
 def _sbat(boot, findings):
+    if boot.esp_status("shim") == "missing":
+        # SBAT is enforced by shim. Without shim on the expected path the
+        # check does not apply to this chain; "could not be checked"
+        # would be noise (combination rule 18).
+        return
     _, reason = boot.signed("grub")  # only to learn why GRUB is unknown
     if boot.grub_pe is None:
         _report_unknown(findings, reason)

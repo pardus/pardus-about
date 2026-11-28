@@ -162,7 +162,11 @@ class ScenarioTests(RulesTestCase):
         state = make_state(secure_boot=False, shim="missing", grub=False,
                            shim__validation_disabled=None,
                            shim__mok_hashes=None, shim__sbat_level=None)
+        state["esp"]["files"][1]["pe"]["sbat"] = None  # as on the VM
         result = self.evaluate(state)
+        # Exactly what the module printed on the VM after rule 18.
+        self.assertEqual(ids(result),
+                         ["sb_off_grub_unsigned", "sb_off_no_shim"])
         self.assertEqual(result["overall"], "warning")
         self.assertEqual(sorted(i for i in ids(result)
                                 if i != "check_unavailable"),
@@ -175,6 +179,33 @@ class ScenarioTests(RulesTestCase):
         self.assertNotEqual(result["overall"], "warning")
         self.assertIn("kernel", unavailable_subjects(result))
         self.assertNotIn("sb_on_chain_ok", ids(result))
+
+    def test_no_shim_skips_sbat_check(self):
+        # The stock Pardus GRUB has no .sbat section; with no shim to
+        # enforce SBAT, that is not worth a "could not be checked".
+        state = make_state(secure_boot=False, shim="missing", grub=False)
+        state["esp"]["files"][1]["pe"]["sbat"] = None
+        self.assertNotIn("grub_sbat",
+                         unavailable_subjects(self.evaluate(state)))
+
+    def test_no_shim_skips_sbat_revocation_too(self):
+        state = make_state(secure_boot=False, shim="missing",
+                           shim__sbat_level={"grub": 99})
+        self.assertNotIn("grub_sbat_revoked", ids(self.evaluate(state)))
+
+    def test_shim_present_grub_without_sbat_still_unavailable(self):
+        # The new condition must not switch off the normal SBAT check.
+        for secure_boot in (True, False):
+            with self.subTest(secure_boot=secure_boot):
+                state = make_state(secure_boot=secure_boot)
+                state["esp"]["files"][1]["pe"]["sbat"] = None
+                self.assertIn("grub_sbat",
+                              unavailable_subjects(self.evaluate(state)))
+
+    def test_unreadable_shim_does_not_skip_sbat(self):
+        state = make_state(secure_boot=False, shim="unreadable",
+                           shim__sbat_level={"grub": 99})
+        self.assertIn("grub_sbat_revoked", ids(self.evaluate(state)))
 
     def test_unreadable_shim_is_still_unknown(self):
         result = self.evaluate(make_state(secure_boot=False,

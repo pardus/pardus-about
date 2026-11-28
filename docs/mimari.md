@@ -263,7 +263,12 @@ Birleştirme kuralları:
     `sb_off_no_shim` üretilir; shim için `check_unavailable` çıkmaz ve
     `sb_off_chain_signed` üretilmez. Yardımcı araç ESP bağlı değilken
     `unreadable` yazar, `missing` yalnızca dosya gerçekten yokken gelir;
-    bu yüzden bu durum kesin bir gözlemdir. Gerekçe: varsayılan Pardus
+    bu yüzden "beklenen yolda (`EFI/pardus/shimx64.efi`) shim yok" kesin
+    bir gözlemdir. Bu, başka bir klasörde ya da başka bir açılış
+    girdisinde shim olmadığını kanıtlamaz: yardımcı araç yalnızca sabit
+    yollara bakar (bilinen kısıt, #27). Pardus 25.2'de firmware'in
+    gerçekten açtığı dosya `efibootmgr` ile ayrıca doğrulandı
+    (`docs/pardus-dogrulama.md`). Gerekçe: varsayılan Pardus
     25.2 kurulumunda ESP'de shim hiç yok. "Kontrol edilemedi" demek her
     Pardus kullanıcısına yanlış bir belirsizlik gösterirdi. Seviye
     `info`, çünkü asıl uyarıyı yanındaki `sb_off_grub_unsigned` verir.
@@ -276,6 +281,17 @@ Birleştirme kuralları:
     güncellemede boş paket geri gelir. Bu, karar 5'teki "tek ve geri
     alınabilir adım" ilkesine uymaz; modülün okuma-yalnız kapsamının da
     dışındadır. Durum bilinen kısıtlar arasında belgelenir (#27).
+18. **shim beklenen yolda yoksa SBAT denetlenmez.** SBAT'ı shim uygular;
+    zincirde shim yoksa GRUB'un `.sbat` bölümü hiçbir şeyi
+    engellemez. Bu durumda `grub_sbat_revoked` ve SBAT için
+    `check_unavailable` üretilmez: "kontrol edilemedi" (kontrol
+    uygulanabilir ama sonuç alınamadı) ile "uygulanamaz" (kontrol bu
+    zincir için geçerli değil) farklı şeylerdir, burada ikincisi
+    geçerli. Yeni bir bulgu kimliği gerekmez; uygulanamayan kontrol
+    bulgu üretmez. Gerçek Pardus kurulumunda makinede derlenen GRUB'da
+    `.sbat` bölümü yok; bu kural olmadan kullanıcı gereksiz bir "kontrol
+    edilemedi" satırı görüyordu. Shim okunamıyorsa (`unreadable`) SBAT
+    denetimi yine yapılır (29 Kasım).
 
 `check_unavailable` için kullanılan `subject` değerleri: `SecureBoot`,
 `SetupMode`, `MokSBStateRT`, `MokListRT`, `SbatLevelRT`, `kernel`, `grub`,
