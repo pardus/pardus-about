@@ -155,21 +155,29 @@ def _section_data(data, headers, name):
 
 
 def _parse_sbat(raw):
-    """Parse the .sbat CSV into [{"component": str, "generation": int}]."""
+    """Parse the .sbat CSV into [{"component": str, "generation": int}].
+
+    None if the section is absent, empty or has a line we cannot read.
+    A partial list would hide the skipped component from the revocation
+    check, so one bad line makes the whole section unknown.
+    """
     if raw is None:
         return None
     entries = []
     text = raw.split(b"\0", 1)[0].decode("utf-8", "replace")
     for line in text.splitlines():
-        fields = line.strip().split(",")
-        if len(fields) < 2:
+        line = line.strip()
+        if not line:
             continue
+        fields = line.split(",")
+        if len(fields) < 2 or not fields[0]:
+            return None
         try:
             generation = int(fields[1])
         except ValueError:
-            continue
+            return None
         entries.append({"component": fields[0], "generation": generation})
-    return entries
+    return entries or None
 
 
 def _vendor_cert_present(raw):
