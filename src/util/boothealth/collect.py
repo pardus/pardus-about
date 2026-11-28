@@ -27,6 +27,11 @@ DPKG_STATUS = os.path.join("var", "lib", "dpkg", "status")
 BOOT_DIR = "boot"
 LIVE_KERNEL_DIR = os.path.join("run", "live", "medium", "live")
 
+# Kernel status when we cannot tell which kernel is running. Not one of
+# pe's four file statuses: no file was looked at, so "missing" (the file
+# we expected is not there) would be a different, wrong claim.
+STATUS_UNKNOWN = "unknown"
+
 # Debian package names; Pardus 25.2 is expected to use the same ones
 # (to be confirmed on an installed system, #7).
 PACKAGES = ("shim-signed", "grub-efi-amd64-signed")
@@ -64,12 +69,29 @@ def is_live_session(root="/"):
     return "boot=live" in cmdline.split()
 
 
+def efivars_mounted(root="/"):
+    """True if efivarfs looks mounted at /sys/firmware/efi/efivars.
+
+    The kernel creates the directory itself, so it exists (empty) even
+    when efivarfs is not mounted; existence proves nothing. We accept a
+    mount point, or a directory holding at least one variable: a mounted
+    efivarfs is never empty, the firmware always keeps BootOrder and
+    friends there. Both checks can be tested with a fake root.
+    """
+    path = _join(root, efivars.EFIVARS_DIR)
+    if os.path.ismount(path):
+        return True
+    try:
+        return len(os.listdir(path)) > 0
+    except OSError:
+        return False
+
+
 def collect_firmware(root, variables):
     # SecureBoot and SetupMode are standard since UEFI 2.3.1. If they
     # are absent from a mounted efivarfs the firmware has no Secure Boot,
     # so it is off. Without efivarfs we read nothing, so we know nothing.
-    mounted = os.path.isdir(_join(root, efivars.EFIVARS_DIR))
-    when_missing = False if mounted else None
+    when_missing = False if efivars_mounted(root) else None
     return {
         "uefi": os.path.isdir(_join(root, EFI_DIR)),
         "secure_boot": _flag(variables["SecureBoot"], when_missing),
@@ -96,40 +118,49 @@ def collect_shim(variables):
 
 
 def _live_kernel(root, kernel_release):
-    """Relative path of the running kernel on a live medium, or None.
+    """(relative path or None, status if no path) on a live medium.
 
     Preference: the file named for the running release, then the plain
     "vmlinuz" Debian live uses, then the only vmlinuz* file if there is
-    exactly one. Several candidates and no match: we cannot tell which
-    one is running, so None.
+    exactly one. No candidate at all: "missing". Several candidates and
+    none matches: we cannot tell which one is running, so "unknown".
     """
     directory = _join(root, LIVE_KERNEL_DIR)
     try:
         names = os.listdir(directory)
     except OSError:
-        return None
+        return None, pe.STATUS_MISSING
     for name in ("vmlinuz-" + kernel_release, "vmlinuz"):
         if name in names:
-            return os.path.join(LIVE_KERNEL_DIR, name)
+            return os.path.join(LIVE_KERNEL_DIR, name), None
     candidates = [name for name in names if name.startswith("vmlinuz")]
     if len(candidates) == 1:
-        return os.path.join(LIVE_KERNEL_DIR, candidates[0])
-    return None
+        return os.path.join(LIVE_KERNEL_DIR, candidates[0]), None
+    if candidates:
+        return None, STATUS_UNKNOWN
+    return None, pe.STATUS_MISSING
+
+
+def _kernel_not_read(status, path):
+    return {"path": path, "status": status, "pe": None}
 
 
 def collect_kernel(root, kernel_release, live_session):
     """Signature status of the kernel the system is running."""
+    if live_session is None:
+        # /proc/cmdline unreadable: we do not know whether the running
+        # kernel came from /boot or from a live medium, so read neither.
+        return _kernel_not_read(STATUS_UNKNOWN, None)
     if live_session:
-        relative = _live_kernel(root, kernel_release)
+        relative, status = _live_kernel(root, kernel_release)
         if relative is None:
             # No fallback to /boot: that file is not what GRUB loaded in
             # a live session, so reading it would judge the wrong kernel.
-            return {
-                "path": _system_path(os.path.join(LIVE_KERNEL_DIR,
-                                                  "vmlinuz")),
-                "status": pe.STATUS_MISSING,
-                "pe": None,
-            }
+            return _kernel_not_read(
+                status,
+                _system_path(os.path.join(LIVE_KERNEL_DIR, "vmlinuz"))
+                if status == pe.STATUS_MISSING else None,
+            )
     else:
         relative = os.path.join(BOOT_DIR, "vmlinuz-" + kernel_release)
 
