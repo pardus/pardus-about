@@ -89,6 +89,11 @@ def _parse_headers(data):
 
     (headers_size,) = _unpack("<I", data, opt + 60)
     (dir_count,) = _unpack("<I", data, dirs_offset - 4)
+    # NumberOfRvaAndSizes and the directories it counts must lie inside
+    # the optional header; otherwise we would read the section table as
+    # if it were the certificate table entry.
+    if dirs_offset + dir_count * 8 > opt + opt_size:
+        raise PEError("data directories exceed the optional header")
 
     # The certificate table entry is special: its first field is a plain
     # file offset, not a virtual address.
