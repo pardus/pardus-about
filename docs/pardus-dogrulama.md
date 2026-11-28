@@ -154,7 +154,16 @@ sistem `guncel` adlı anlık görüntüye kaydedildi.
 
 ## Sonuçlar
 
-1. **Varsayılan kurulumda Secure Boot zinciri yok.** Firmware doğrudan
+**Genelleme sınırı.** Aşağıdakiler tek bir sanal makinede, XFCE
+ISO'suyla ve yükleyicinin varsayılan seçenekleriyle ("Grafik Arayüz ile
+Kur", yardımcı ile bölümleme) yapılan bir kurulumda gözlendi. GNOME
+sürümü, başka kurulum seçenekleri ve gerçek donanım denenmedi. Sonuç 3'teki
+nedenin depo düzeyinde olması aynı depoyu kullanan başka kurulumlarda da
+aynı durumu düşündürüyor, ama bu sınanmadı. Raporda "Pardus 25.2'de"
+değil, "test edilen Pardus 25.2 kurulumunda" denmeli.
+
+1. **Test edilen kurulumda Secure Boot zinciri imzalı bileşenlerle
+   kurulmamış.** Firmware doğrudan
    `\EFI\pardus\grubx64.efi` dosyasını açıyor. ESP'de shim yok; yedek
    açılış dosyası `EFI/BOOT/BOOTX64.EFI` de aynı GRUB'un kopyası.
    `shim-signed` paketi kurulu, ama dosyası yalnızca `/usr/lib/shim/`
@@ -163,7 +172,7 @@ sistem `guncel` adlı anlık görüntüye kaydedildi.
    147 KB; ISO'daki imzasız GRUB 2,3 MB'tı. `grub-efi-amd64-signed`
    kurulu olmadığı için `grub-install` imzasız bir GRUB üretmiş ve shim'i
    kopyalamamış.
-3. **Bu Pardus'un bilinçli bir dağıtım kararı.** Pardus deposundaki
+3. **Nedeni depo düzeyinde.** Pardus deposundaki
    `grub-efi-amd64-signed` paketi "Dummy package": içinde EFI dosyası
    yok, yalnızca imzasız GRUB'a (`grub-efi-amd64-bin`) bağımlı. Sürümü
    (`2.12-…pardus1`) Debian'ın imzalı paketinden (`1+2.12…`) büyük
@@ -171,16 +180,19 @@ sistem `guncel` adlı anlık görüntüye kaydedildi.
    `yirmibes-deb` deposunda duruyor ve içindeki dosyalar imzalı.
    Olası neden (doğrulanmadı): Pardus GRUB'a kendi değişikliklerini
    uyguluyor (ISO'daki GRUB'un SBAT bölümünde `grub.pardus` satırı var);
-   değiştirilmiş GRUB'u Debian imzalayamaz. Pardus'un bunu açıklayan
-   resmi bir belgesi bulunamadı.
+   değiştirilmiş GRUB'u Debian imzalayamaz. Paketin açıklaması ("Dummy
+   package") bilinçli bir tercihe işaret ediyor, ama Pardus'un bunu
+   açıklayan resmi bir belgesi bulunamadı; gerekçe bir çıkarımdır.
 4. **Güncellemeler bunu düzeltmiyor.** Tam güncellemeden sonra GRUB
    ESP'ye yeniden kuruldu ama yine imzasız ve shim'siz; depodaki aday
    paket de değişmedi. GRUB'a elle yapılan bir müdahalenin ilk GRUB
    güncellemesinde üzerine yazılacağını da bu gösteriyor (kural 17'nin
    gerekçelerinden biri).
 5. **Kullanıcı açısından sonuç:** bu sistemde Secure Boot açılırsa
-   firmware imzasız GRUB'u reddeder ve sistem açılmaz. Pardus bunu
-   kullanıcıya hiçbir yerde söylemiyor; modülün çözdüğü sorun budur.
+   firmware imzasız GRUB'u reddeder ve sistem açılmaz (beklenen davranış;
+   Secure Boot açılarak henüz denenmedi, bkz. "Henüz yapılmayanlar").
+   Kurulum sırasında ya da kurulu sistemde bunu bildiren bir uyarıya
+   rastlamadık; modülün çözdüğü sorun budur.
 
 ## Modülün bu sistemde çalıştırılması (uçtan uca, arayüz olmadan)
 
@@ -188,8 +200,8 @@ sistem `guncel` adlı anlık görüntüye kaydedildi.
 `rules` dalına geçildi ve yardımcı araç (#25) yalnızca bu makinede
 yerel olarak birleştirildi. Arayüz (#12) henüz yok; modüller Python'dan
 doğrudan çağrıldı. Yalnızca **Secure Boot kapalı** senaryosu sınandı;
-Secure Boot açık senaryosu gerçek sistemde sınanmadı (Pardus'ta bu
-zincir zaten kurulamıyor, bkz. Sonuçlar 3).
+Secure Boot açık senaryosu gerçek sistemde sınanmadı (test edilen
+kurulumda imzalı zincir yok, bkz. Sonuçlar 1 ve 3).
 
 ### Testler Pardus'ta
 
@@ -204,6 +216,12 @@ OK (skipped=1)
 
 Atlanan tek test, LIEF kütüphanesiyle Authenticode karşılaştırması
 (LIEF kurulu değil; isteğe bağlı).
+
+Test sayısı hangi dalların birleştiğine bağlıdır: 205 = o anki `rules`
+dalının 175 testi + yardımcı aracın (#25) 30 testi. Kural 18'den sonra
+`rules` dalında 179 test var; yardımcı araçla birlikte 209. Teknik
+raporda nihai sayı, bütün PR'lar birleştikten sonraki commit ile
+birlikte verilmeli.
 
 ### efivarfs
 
