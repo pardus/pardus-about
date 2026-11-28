@@ -182,16 +182,123 @@ sistem `guncel` adlı anlık görüntüye kaydedildi.
    firmware imzasız GRUB'u reddeder ve sistem açılmaz. Pardus bunu
    kullanıcıya hiçbir yerde söylemiyor; modülün çözdüğü sorun budur.
 
-## Modülün bu sistemdeki çıktısı
+## Modülün bu sistemde çalıştırılması (uçtan uca, arayüz olmadan)
 
-Durum nesnesi: Secure Boot kapalı; shim `missing`; GRUB imzasız;
-çekirdek imzalı; `MokListRT` yok (shim hiç çalışmadı).
+28 Kasım 2026 gecesi, güncel sistemde. Depo sanal makineye klonlandı,
+`rules` dalına geçildi ve yardımcı araç (#25) yalnızca bu makinede
+yerel olarak birleştirildi. Arayüz (#12) henüz yok; modüller Python'dan
+doğrudan çağrıldı. Yalnızca **Secure Boot kapalı** senaryosu sınandı;
+Secure Boot açık senaryosu gerçek sistemde sınanmadı (Pardus'ta bu
+zincir zaten kurulamıyor, bkz. Sonuçlar 3).
 
-- `sb_off_grub_unsigned` (uyarı): Secure Boot'u açmayın.
-- `sb_off_no_shim` (bilgi): bu kurulumda Secure Boot zinciri yok.
-- Genel durum: **uyarı**.
+### Testler Pardus'ta
 
-Bu senaryo `tests/test_rules.py` içinde
+```
+$ python3 --version
+Python 3.13.5
+
+$ python3 -m unittest discover -s tests
+Ran 205 tests
+OK (skipped=1)
+```
+
+Atlanan tek test, LIEF kütüphanesiyle Authenticode karşılaştırması
+(LIEF kurulu değil; isteğe bağlı).
+
+### efivarfs
+
+```
+$ findmnt /sys/firmware/efi/efivars
+TARGET                    SOURCE   FSTYPE   OPTIONS
+/sys/firmware/efi/efivars efivarfs efivarfs rw,nosuid,nodev,noexec,relatime
+```
+
+`collect.efivars_mounted()` de `True` döndü: modülün kuralı sistemin
+kendi aracıyla aynı sonucu veriyor.
+
+### collect, normal kullanıcı olarak
+
+```
+$ python3 -c "... collect.collect() ..."
+{
+ "schema": 1,
+ "live_session": false,
+ "firmware": { "uefi": true, "secure_boot": false, "setup_mode": false },
+ "shim": { "validation_disabled": null, "mok_hashes": null, "sbat_level": null },
+ "kernel": {
+  "path": "/boot/vmlinuz-6.12.118+deb13-amd64",
+  "status": "ok",
+  "pe": { "signed": true, "signature_count": 1, "sbat": null, ... }
+ },
+ "packages": { "shim-signed": true, "grub-efi-amd64-signed": false },
+ "esp": null
+}
+```
+
+- `shim` alanlarının üçü de `null`: shim hiç çalışmadığı için
+  `MokListRT` yok, kurallar gereği "bilinmiyor".
+- Debian çekirdeği imzalı (bir imza).
+
+### Yardımcı araç, root olarak
+
+```
+$ sudo python3 src/BootHealthHelper.py
+{"path": "/boot/efi",
+ "files": [
+  {"role": "shim",     "path": ".../EFI/pardus/shimx64.efi", "status": "missing", "pe": null},
+  {"role": "grub",     "path": ".../EFI/pardus/grubx64.efi", "status": "ok",
+   "pe": {"signed": false, "signature_count": 0,
+          "authenticode_sha256": "7c35a4f3...d6608", "sbat": null, ...}},
+  {"role": "fallback", "path": ".../EFI/BOOT/BOOTX64.EFI",   "status": "ok",
+   "pe": {"signed": false, "signature_count": 0,
+          "authenticode_sha256": "7c35a4f3...d6608", "sbat": null, ...}}],
+ "errors": []}
+
+$ find ~/pardus-about -user root
+(boş)
+```
+
+- shim `missing`, GRUB imzasız: elle yapılan kontrollerle aynı.
+- `grub` ve `fallback` Authenticode özetleri aynı: `cmp` çıktısıyla
+  tutarlı, yedek dosya GRUB'un kopyası.
+- **Yeni gözlem:** makinede derlenen GRUB'da `.sbat` bölümü yok
+  (`sbat: null`). ISO'daki GRUB'da vardı (`grub.pardus` satırı dahil).
+- Yardımcı araç root olarak çalıştı ama depoda root'a ait hiçbir dosya
+  bırakmadı: "diske hiçbir şey yazmaz" kuralı tuttu.
+
+### Kural motoru
+
+Kullanıcı EFI bölümünün incelenmesine izin verdiğinde:
+
+```
+{
+ "overall": "warning",
+ "findings": [
+  { "id": "sb_off_grub_unsigned", "level": "warning", "evidence": "signature_absent" },
+  { "id": "sb_off_no_shim", "level": "info", "evidence": "state" },
+  { "id": "check_unavailable", "level": "info", "evidence": null, "subject": "grub_sbat" }
+ ]
+}
+```
+
+İzin vermediğinde:
+
+```
+{ "overall": "info",
+  "findings": [ { "id": "esp_not_checked", "level": "info", "evidence": null } ] }
+```
+
+- Ana teşhis doğru: "Secure Boot'u açmayın" (`sb_off_grub_unsigned`)
+  ve bu kurulumda Secure Boot zinciri yok (`sb_off_no_shim`).
+- `check_unavailable` (konu `grub_sbat`) GRUB'da `.sbat` bölümü
+  olmadığı için çıktı; kural 14'e göre doğru davranış. Ancak shim'in
+  hiç olmadığı bir zincirde SBAT denetimi zaten uygulanmaz (SBAT'ı shim
+  denetler), bu yüzden bu satır kullanıcı için gereksiz bir "kontrol
+  edilemedi" olabilir. Açık karar olarak not edildi.
+- İzin verilmediğinde çekirdek imzalı olduğu için hiçbir uyarı yok ve
+  zincir hakkında iddiada bulunulmuyor (kural 6 ve 7).
+
+Varsayılan kurulumun durumu ayrıca `tests/test_rules.py` içinde
 `test_stock_pardus_25_2_install` olarak sabitlendi.
 
 ## Koda yansıyanlar
@@ -207,8 +314,11 @@ Bu senaryo `tests/test_rules.py` içinde
 
 ## Henüz yapılmayanlar
 
-- Modülün kendisi bu sanal makinede çalıştırılmadı; arayüz
-  entegrasyonu (#12) bitince çalıştırılıp çıktı buraya eklenecek.
+- Arayüz üzerinden çalıştırma: modüller doğrudan çağrılarak sınandı;
+  arayüz entegrasyonu (#12) bitince "Önyükleme Sağlığı" sayfası ve
+  `pkexec` yetki penceresi bu makinede denenecek.
+- Secure Boot açık senaryosu gerçek sistemde sınanmadı (yalnızca
+  birim testlerinde ve sahte kök dizinlerde).
 - VirtualBox'ta Secure Boot açılıp sistemin gerçekten açılmadığı
   gösterilecek (video için; sonra `temiz-kurulum` görüntüsüne dönülür).
 - Pardus canlı USB'sinde çekirdeğin `/run/live/medium/live/` altındaki
