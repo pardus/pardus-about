@@ -61,11 +61,27 @@ class SectionTests(unittest.TestCase):
     def test_missing_sbat_is_none(self):
         self.assertIsNone(pe.parse(build_pe())["sbat"])
 
-    def test_garbage_sbat_lines_are_skipped(self):
-        raw = b"no commas here\ngrub,notanumber,x\nshim,4,x\n"
-        sections = [(".sbat", raw)]
-        self.assertEqual(pe.parse(build_pe(sections))["sbat"],
-                         [{"component": "shim", "generation": 4}])
+    def test_garbage_sbat_line_makes_section_unknown(self):
+        # Skipping "grub,notanumber" would hide grub from the SBAT check.
+        for raw in (b"grub,notanumber,x\nshim,4,x\n",
+                    b"no commas here\nshim,4,x\n",
+                    b",4,x\n"):
+            with self.subTest(raw=raw):
+                sections = [(".sbat", raw)]
+                self.assertIsNone(pe.parse(build_pe(sections))["sbat"])
+
+    def test_empty_sbat_is_none(self):
+        for raw in (b"", b"\n\n", b"\0" * 16):
+            with self.subTest(raw=raw):
+                sections = [(".sbat", raw)]
+                self.assertIsNone(pe.parse(build_pe(sections))["sbat"])
+
+    def test_blank_lines_in_sbat_are_allowed(self):
+        sections = [(".sbat", b"sbat,1,x\n\ngrub,5,x\n")]
+        self.assertEqual(pe.parse(build_pe(sections))["sbat"], [
+            {"component": "sbat", "generation": 1},
+            {"component": "grub", "generation": 5},
+        ])
 
     def test_vendor_cert_present(self):
         sections = [(".vendor_cert", vendor_cert_section(b"\x30\x82" * 50))]
