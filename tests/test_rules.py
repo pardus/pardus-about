@@ -169,6 +169,13 @@ class ScenarioTests(RulesTestCase):
                          ["sb_off_grub_unsigned", "sb_off_no_shim"])
         self.assertNotIn("shim", unavailable_subjects(result))
 
+    def test_unknown_kernel_is_unavailable_not_warning(self):
+        # collect.py writes "unknown" when it cannot tell which kernel runs.
+        result = self.evaluate(make_state(kernel="unknown"))
+        self.assertNotEqual(result["overall"], "warning")
+        self.assertIn("kernel", unavailable_subjects(result))
+        self.assertNotIn("sb_on_chain_ok", ids(result))
+
     def test_unreadable_shim_is_still_unknown(self):
         result = self.evaluate(make_state(secure_boot=False,
                                           shim="unreadable"))

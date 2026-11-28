@@ -83,7 +83,11 @@ Kurallar:
   olabilir. `null`, "okunamadı ya da bilinmiyor" demektir. Kural motoru
   `null` gördüğünde uyarı üretmez; kontrolün yapılamadığını bildirir.
 - **`status`** dört değerden biridir: `ok`, `missing`, `unreadable`,
-  `malformed`. `status` `ok` değilse `pe` alanı `null` olur.
+  `malformed`. `status` `ok` değilse `pe` alanı `null` olur. Yalnızca
+  `kernel.status` beşinci bir değer alabilir: `unknown` (çalışan
+  çekirdeğin hangi dosya olduğu belirlenemedi, hiçbir dosya okunmadı;
+  `path` `null` olur). `missing` ise beklenen dosyanın gerçekten
+  bulunmadığı anlamına gelir; ikisi karıştırılmaz (29 Kasım 2026).
 - **`role`** üç değerden biridir: `shim`, `grub`, `fallback`
   (`EFI/BOOT/BOOTX64.EFI`).
 - **`pe` nesnesi** `pe.parse()` çıktısının aynısıdır. `sbat` ve
@@ -150,7 +154,7 @@ tanımlanmış demektir.
 | Kimlik | Seviye | Kanıt | Önerilen tek adım | Geri alma |
 |---|---|---|---|---|
 | `legacy_boot` | bilgi | `state` | İşlem gerekmiyor; bu kipte Secure Boot kullanılamaz. | – |
-| `sb_off_chain_signed` | bilgi | `signature_present` | Dosyalarda imza bulundu ama geçerliliği doğrulanmadı; Secure Boot'u açmayı deneyebilirsiniz. | Açılmazsa BIOS'tan kapatın. |
+| `sb_off_chain_signed` | bilgi | `signature_present` | Dosyalarda imza bulundu ama doğrulanmadı; Secure Boot açılırsa sistemin açılacağı garanti edilemez. Açmak isterseniz geri alma adımını bilerek açın. | Açılmazsa BIOS'tan kapatın. |
 | `sb_off_no_shim` | bilgi | `state` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_shim_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_grub_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
@@ -215,7 +219,8 @@ Birleştirme kuralları:
    `esp_not_checked` ikisini de kapsar.
 8. **`secure_boot` `null` ise** hiçbir `sb_*` bulgusu üretilmez;
    `check_unavailable` (konu `SecureBoot`) çıkar. `/sys/firmware/efi`
-   var ama `efivars` dizini yoksa (efivarfs bağlı değil) `collect`
+   var ama efivarfs bağlı değilse (`efivars` klasörü yok ya da boş ve
+   bağlama noktası değil) `collect`
    `SecureBoot` ve `SetupMode`'u `false` değil `null` yazar. 4. kuraldaki bağımsız
    bulgular yine değerlendirilir.
 9. **shim doğrulaması kapalıysa** (`validation_disabled` `true`) `sb_on_*`
@@ -339,9 +344,11 @@ ele alınır; o işlev sertifikayı zaten ayrıştırmak zorunda.
 Sonucu: ilk sürümün mesajları "imzalı" der, "geçerli imzalı" ya da
 "Microsoft tarafından imzalı" demez. `evidence` alanı bunu zorunlu kılar.
 Öneri metinleri de buna uyar: imza bulunduğunda bile "Secure Boot'u
-açabilirsiniz" denmez, "imza bulundu ama geçerliliği doğrulanmadı,
-açmayı deneyebilirsiniz" denir; geri alma adımı (BIOS'tan kapatmak) her
-zaman yanında verilir. Kriptografik doğrulama (imzanın firmware'in `db`
+açabilirsiniz" denmez. Metin üç şeyi söyler: imza bilgisi bulundu,
+imza kriptografik olarak doğrulanmadı, Secure Boot açılırsa sistemin
+açılacağı garanti edilemez. Geri alma adımı (BIOS'tan kapatmak) her
+zaman yanında verilir. Bir dosyada Authenticode imzası bulunması,
+firmware'in imzalayan sertifikaya güveneceğini göstermez. Kriptografik doğrulama (imzanın firmware'in `db`
 anahtarlarına kadar zincirlenmesi) bu sürümün kapsamı dışında kalır;
 `db` değişkenlerini ve X.509 zincirini ayrıştırmak ayrı bir iş ve root
 altında büyüyen bir saldırı yüzeyi demek.
@@ -378,6 +385,21 @@ almayan, kullanıcı onayıyla çalışan yardımcı) bununla bağdaşmadığı 
 - **Uzun bölüm adları.** PE bölüm adı 8 baytla sınırlıdır. `.vendor_cert`
   ve `.sbatlevel` gibi daha uzun adlar bölüm tablosunda `/<sayı>` olarak
   durur ve gerçek ad COFF dizgi tablosundan okunur.
+- **Yapısal sınır kontrolleri.** Her okuma dosya sınırına göre denetlenir
+  (`_unpack`); bölümler ve sertifika tablosu dosyanın dışını gösteremez;
+  her sertifika girdisi en az 8 bayttır ve tablonun içinde kalır; veri
+  dizinleri (`NumberOfRvaAndSizes`) optional header'ın içinde kalmalıdır
+  (29 Kasım). Kontrol başarısızsa dosya `malformed` sayılır. Amaç bozuk
+  dosyaları güvenilir biçimde reddetmektir, bir güvenlik açığını kapatmak
+  değil: yardımcı aracın root olarak okuduğu ESP dosyalarına zaten
+  yalnızca root yazabilir (Pardus'ta `EFI/` alt klasörleri `drwx------
+  root`; `docs/pardus-dogrulama.md`), ve Python'da sınır dışı okuma bellek
+  bozulmasına yol açmaz.
+- **Bilinçli olarak yapılmayan kontroller.** Bölüm tablosunun
+  `SizeOfHeaders` ile tutarlılığı, bölümlerin birbiriyle çakışmaması ve
+  sertifika tablosunun 8 bayt hizalı başlaması denetlenmez. Bunlar
+  imzanın varlığını ya da Authenticode özetini değiştirmez; firmware'in
+  kendisi bu dosyaları yükleyip yüklemeyeceğine ayrıca karar verir.
 
 ### Doğrulananlar ve doğrulanmayanlar
 
@@ -450,10 +472,19 @@ olur, aksi hâlde `null`.
   standarttır; yokluğu firmware'in Secure Boot desteklemediğini, yani
   kapalı olduğunu gösterir. `null` seçilseydi Secure Boot desteği olmayan
   sanal makinelerde boş yere "kontrol yapılamadı" çıkardı. Ancak bu
-  yalnızca `/sys/firmware/efi/efivars` dizini varken geçerlidir: dizin
-  yoksa (efivarfs bağlanmamış) hiçbir değişken okunamamıştır, yokluk bir
-  şey söylemez ve değer `null` olur. Aksi hâlde kullanıcı yanlış bir
-  "Secure Boot kapalı" sonucu görürdü.
+  yalnızca efivarfs bağlıyken geçerlidir; bağlı değilse hiçbir değişken
+  okunamamıştır, yokluk bir şey söylemez ve değer `null` olur. Aksi hâlde
+  kullanıcı yanlış bir "Secure Boot kapalı" sonucu görürdü.
+- **efivarfs bağlı mı (`efivars_mounted`).** `/sys/firmware/efi/efivars`
+  klasörünü çekirdek kendisi oluşturur; efivarfs bağlı değilken de
+  vardır ama boştur, yani klasörün varlığı bir şey kanıtlamaz (28 Kasım
+  akşamki ilk düzeltme yalnızca klasörün varlığına bakıyordu, bu yüzden
+  29 Kasım'da değiştirildi). Bağlı sayılması için klasör ya bir bağlama
+  noktası olmalı ya da en az bir değişken içermeli: firmware `BootOrder`
+  gibi değişkenleri her zaman tutar, bağlı bir efivarfs boş olmaz.
+  `/proc/self/mountinfo` okunmadı; bu kural sahte kök dizinlerle test
+  edilebiliyor ve aynı sonucu veriyor. Gerçek sistemde doğrulama:
+  `docs/pardus-dogrulama.md`.
 - **"Shim açtı" = `MokListRT` okunabildi.** shim her açılışta bu
   değişkeni oluşturur. shim olmadan açılmış bir sistemde
   `MokSBStateRT`'nin yokluğu bir şey söylemez.
@@ -463,17 +494,19 @@ olur, aksi hâlde `null`.
   çekirdek `/run/live/medium/live/` altındadır. Sıra: çalışan sürümün
   adını taşıyan `vmlinuz-<uname -r>`, sonra Debian live'ın kullandığı
   düz `vmlinuz`, sonra tek bir `vmlinuz*` dosyası varsa o.
-- **Canlı oturumda `/boot`'a dönülmez.** Çekirdek orada bulunamazsa ya
-  da birden fazla aday olup hiçbiri çalışan sürümle eşleşmezse durum
-  `missing` olur ve kural motoru `check_unavailable` (konu `kernel`)
-  üretir. Gerekçe: canlı ortamdaki `/boot` dosyası GRUB'un yüklediği
+- **Canlı oturumda `/boot`'a dönülmez.** Orada hiç çekirdek dosyası
+  yoksa durum `missing`; birden fazla aday olup hiçbiri çalışan sürümle
+  eşleşmezse `unknown` olur (dosyalar var, yalnızca hangisinin çalıştığı
+  bilinmiyor). İki durumda da kural motoru `check_unavailable` (konu
+  `kernel`) üretir. Gerekçe: canlı ortamdaki `/boot` dosyası GRUB'un yüklediği
   çekirdek değildir; onu incelemek yanlış dosya hakkında hüküm vermek
   olurdu. Önceki sürüm `/boot`'a dönüyordu; `null` = bilinmiyor
   ilkesiyle çeliştiği için kaldırıldı (28 Kasım).
-- `/proc/cmdline` okunamazsa `live_session` `null` olur ve kurulu sistem
-  yolu (`/boot`) denenir. Bu dosya her kullanıcıya açıktır, pratikte
-  okunamaz olmaz; olursa da yol çalışan sürümün adıyla seçildiği için
-  başka bir çekirdek okunmaz.
+- `/proc/cmdline` okunamazsa `live_session` `null` olur ve **hiçbir
+  çekirdek dosyası okunmaz**; durum `unknown` olur. Canlı oturumda olup
+  olmadığımızı bilmeden `/boot`'taki dosyanın çalışan çekirdek olduğunu
+  varsaymak `null` = bilinmiyor ilkesine aykırıdır (29 Kasım; önceki
+  sürüm bu durumda `/boot`'u deniyordu).
 - **Paketler** `dpkg` çalıştırılmadan `/var/lib/dpkg/status` dosyasından
   okunur: alt süreç açılmaz ve testte sahte dosya verilebilir. Paketin
   `Status` satırının son kelimesi `installed` ise `true`, değilse
