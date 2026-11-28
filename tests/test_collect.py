@@ -83,8 +83,11 @@ class SystemRoot(FakeRoot):
 
 class CollectTestCase(unittest.TestCase):
     def setUp(self):
+        # An installed system by default: /proc/cmdline readable, not
+        # live. Tests that need otherwise overwrite or remove it.
         self.root = SystemRoot()
         self.addCleanup(self.root.cleanup)
+        self.root.cmdline("BOOT_IMAGE=/boot/vmlinuz-" + RELEASE + " quiet")
 
     def collect(self):
         return collect.collect(self.root.path, kernel_release=RELEASE)
@@ -126,7 +129,7 @@ class ShapeTests(CollectTestCase):
         self.assertEqual(state["kernel"]["path"],
                          "/boot/vmlinuz-" + RELEASE)
         self.assertEqual(state["kernel"]["status"], "ok")
-        self.assertTrue(state["kernel"]["pe"]["signed"])
+        self.assertIs(state["kernel"]["pe"]["signed"], True)
         self.assertEqual(
             state["packages"],
             {"shim-signed": True, "grub-efi-amd64-signed": False},
@@ -137,25 +140,40 @@ class FirmwareTests(CollectTestCase):
     def test_legacy_boot(self):
         self.root.remove_efi()
         firmware = self.collect()["firmware"]
-        self.assertFalse(firmware["uefi"])
+        self.assertIs(firmware["uefi"], False)
 
     def test_secure_boot_off(self):
         self.root.secure_boot(0)
-        self.assertFalse(self.collect()["firmware"]["secure_boot"])
+        self.assertIs(self.collect()["firmware"]["secure_boot"], False)
 
     def test_missing_secure_boot_means_off(self):
-        # Firmware without Secure Boot support (e.g. a plain VM).
+        # Firmware without Secure Boot support (e.g. a plain VM). Some
+        # other variable proves efivarfs is mounted.
+        self.root.write("BootOrder", efivars.GLOBAL_GUID, b"\x00\x00")
         firmware = self.collect()["firmware"]
-        self.assertTrue(firmware["uefi"])
-        self.assertFalse(firmware["secure_boot"])
-        self.assertFalse(firmware["setup_mode"])
+        self.assertIs(firmware["uefi"], True)
+        self.assertIs(firmware["secure_boot"], False)
+        self.assertIs(firmware["setup_mode"], False)
+
+    def test_empty_efivars_directory_is_not_mounted(self):
+        # The kernel creates the directory even when efivarfs is not
+        # mounted; empty and not a mount point means we read nothing.
+        self.assertTrue(os.path.isdir(self.root.vars_dir))
+        self.assertIs(collect.efivars_mounted(self.root.path), False)
+        firmware = self.collect()["firmware"]
+        self.assertIsNone(firmware["secure_boot"])
+        self.assertIsNone(firmware["setup_mode"])
+
+    def test_one_variable_means_mounted(self):
+        self.root.write("BootOrder", efivars.GLOBAL_GUID, b"\x00\x00")
+        self.assertIs(collect.efivars_mounted(self.root.path), True)
 
     def test_efivarfs_not_mounted_is_null(self):
         # /sys/firmware/efi exists but efivars is empty: a missing
         # SecureBoot says nothing here, so it must not read as "off".
         os.rmdir(self.root.vars_dir)
         firmware = self.collect()["firmware"]
-        self.assertTrue(firmware["uefi"])
+        self.assertIs(firmware["uefi"], True)
         self.assertIsNone(firmware["secure_boot"])
         self.assertIsNone(firmware["setup_mode"])
 
@@ -169,7 +187,7 @@ class FirmwareTests(CollectTestCase):
 
     def test_setup_mode_on(self):
         self.root.setup_mode(1)
-        self.assertTrue(self.collect()["firmware"]["setup_mode"])
+        self.assertIs(self.collect()["firmware"]["setup_mode"], True)
 
 
 class ShimTests(CollectTestCase):
@@ -218,7 +236,7 @@ class KernelTests(CollectTestCase):
         self.root.kernel(signatures=0)
         kernel = self.collect()["kernel"]
         self.assertEqual(kernel["status"], "ok")
-        self.assertFalse(kernel["pe"]["signed"])
+        self.assertIs(kernel["pe"]["signed"], False)
 
     def test_kernel_for_another_release_is_ignored(self):
         self.root.kernel(release="6.1.0-old-amd64")
@@ -251,10 +269,10 @@ class LiveSessionTests(CollectTestCase):
             build_pe(signatures=1),
         )
         state = self.collect()
-        self.assertTrue(state["live_session"])
+        self.assertIs(state["live_session"], True)
         self.assertEqual(state["kernel"]["path"],
                          "/run/live/medium/live/vmlinuz")
-        self.assertTrue(state["kernel"]["pe"]["signed"])
+        self.assertIs(state["kernel"]["pe"]["signed"], True)
 
     def test_versioned_live_kernel_name(self):
         self.root.cmdline("boot=live")
@@ -288,9 +306,15 @@ class LiveSessionTests(CollectTestCase):
                          "/run/live/medium/live/vmlinuz-" + RELEASE)
 
     def test_several_live_kernels_without_match_is_unknown(self):
+        # The files are there; we only cannot tell which one is running.
         self.root.cmdline("boot=live")
         self._live_file("vmlinuz-1.0.0-a")
         self._live_file("vmlinuz-1.0.0-b")
+        self.assertEqual(self.collect()["kernel"]["status"], "unknown")
+
+    def test_live_medium_without_kernel_is_missing(self):
+        self.root.cmdline("boot=live")
+        self._live_file("initrd.img")
         self.assertEqual(self.collect()["kernel"]["status"], "missing")
 
     def test_single_live_kernel_with_other_name_is_used(self):
@@ -304,7 +328,18 @@ class LiveSessionTests(CollectTestCase):
         self.assertIs(self.collect()["live_session"], False)
 
     def test_unreadable_cmdline_is_null(self):
+        os.remove(os.path.join(self.root.path, "proc", "cmdline"))
         self.assertIsNone(self.collect()["live_session"])
+
+    def test_unknown_session_reads_no_kernel(self):
+        # Not knowing whether this is a live session, /boot might not hold
+        # the running kernel: read nothing rather than the wrong file.
+        os.remove(os.path.join(self.root.path, "proc", "cmdline"))
+        self.root.kernel()
+        kernel = self.collect()["kernel"]
+        self.assertEqual(kernel["status"], "unknown")
+        self.assertIsNone(kernel["pe"])
+        self.assertIsNone(kernel["path"])
 
 
 class PackageTests(CollectTestCase):
@@ -324,7 +359,7 @@ class PackageTests(CollectTestCase):
     def test_half_installed_is_false(self):
         self.root.dpkg("Package: shim-signed\n"
                        "Status: install reinstreq half-installed\n")
-        self.assertFalse(self.collect()["packages"]["shim-signed"])
+        self.assertIs(self.collect()["packages"]["shim-signed"], False)
 
     def test_both_installed(self):
         self.root.dpkg(
