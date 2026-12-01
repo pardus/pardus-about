@@ -8,6 +8,7 @@
     "shim.validation_disabled": null,
     "esp.files.grub.pe.signed": false,
     "esp.files.shim.status": "missing",
+    "esp.files.grub.pe.sbat": null,
     "packages.grub-efi-amd64-signed": false
   },
   "state": {
@@ -54,37 +55,8 @@
           "pe": {
             "signed": false,
             "signature_count": 0,
-            "authenticode_sha256": "f95df78f71933a53eae3fc6ca15d33c4d969d7f412169db32b6b3c2ae8eda0a3",
-            "sbat": [
-              {
-                "component": "sbat",
-                "generation": 1
-              },
-              {
-                "component": "grub",
-                "generation": 5
-              },
-              {
-                "component": "grub.debian",
-                "generation": 5
-              },
-              {
-                "component": "grub.pardus",
-                "generation": 5
-              },
-              {
-                "component": "grub.debian13",
-                "generation": 1
-              },
-              {
-                "component": "grub.pardus25",
-                "generation": 1
-              },
-              {
-                "component": "grub.peimage",
-                "generation": 2
-              }
-            ],
+            "authenticode_sha256": "e98a9b1188e784605fc05b8bdacfd2937ed9f6a034d887ac7f730db0f580820b",
+            "sbat": null,
             "vendor_cert_present": null
           }
         },

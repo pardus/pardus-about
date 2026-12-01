@@ -86,7 +86,12 @@ def shim_image():
 
 
 def grub_image(vendor):
-    """vendor: "pardus" (unsigned, as shipped) or "debian" (signed)."""
+    """vendor: "pardus" (unsigned, as on the ISO), "pardus-installed"
+    (unsigned and without .sbat: built by grub-install at install time)
+    or "debian" (signed)."""
+    if vendor == "pardus-installed":
+        return build_pe(sections=[
+            (".text", b"grub pardus-installed".ljust(64, b"\x90"))])
     if vendor == "pardus":
         sbat = real("sbat", "grub-pardus-2.12-9+deb13u2pardus1.csv")
         signatures = 0
@@ -106,6 +111,7 @@ def kernel_image(signed):
 ESP_IMAGES = {
     "shim": shim_image,
     "grub-pardus": lambda: grub_image("pardus"),
+    "grub-pardus-installed": lambda: grub_image("pardus-installed"),
     "grub-debian": lambda: grub_image("debian"),
     "grub-truncated": lambda: grub_image("pardus")[:300],
 }
@@ -147,7 +153,7 @@ def dpkg_status(signed_packages):
 #           In esp.files the role is used instead of a list index.
 #   sources: extra lines for the README "where the values come from"
 
-PARDUS_ESP = {"grub": "grub-pardus"}
+PARDUS_ESP = {"grub": "grub-pardus-installed"}
 SIGNED_ESP = {"shim": "shim", "grub": "grub-debian", "fallback": "shim"}
 
 SCENARIOS = [
@@ -183,20 +189,23 @@ SCENARIOS = [
         "findings": ["sb_off_grub_unsigned"],
         "title": "Kurulu Pardus 25.2: Secure Boot kapalı, GRUB imzasız",
         "description": "`pardus-installer` ile kurulmuş bir Pardus "
-                       "25.2'nin beklenen hâli (docs/dogrulama.md bulgu "
-                       "4, 5): EFI bölümünde yalnızca imzasız "
-                       "`EFI/pardus/grubx64.efi` var, shim ve yedek "
-                       "önyükleyici yok, shim zincirde olmadığı için "
-                       "`MokListRT` ve `SbatLevelRT` yok, imzalı paketler "
-                       "kurulu değil.",
+                       "25.2 (docs/dogrulama.md bulgu 4, 5, 14): EFI "
+                       "bölümünde yalnızca imzasız ve `.sbat` bölümü "
+                       "olmayan `EFI/pardus/grubx64.efi` var, shim ve "
+                       "yedek önyükleyici yok, shim zincirde olmadığı "
+                       "için `MokListRT` ve `SbatLevelRT` yok, imzalı "
+                       "paketler kurulu değil.",
         "shim": False, "esp": PARDUS_ESP,
         "checks": {"firmware.secure_boot": False,
                    "shim.validation_disabled": None,
                    "esp.files.grub.pe.signed": False,
                    "esp.files.shim.status": "missing",
+                   "esp.files.grub.pe.sbat": None,
                    "packages.grub-efi-amd64-signed": False},
-        "sources": ["Kurulum sonrası EFI bölümü kaynak koddan çıkarıldı; "
-                    "kurulu sistemde doğrulanmadı (#7)."],
+        "sources": ["Kurulum sonrası durum, `pardus-installer` 4.0.1 ile "
+                    "sanal makineye yapılan kurulumda ölçüldü (#7): EFI "
+                    "bölümü, değişkenler ve paketler bu dizindekiyle "
+                    "aynı."],
     },
     {
         "name": "sb_off_kernel_unsigned",

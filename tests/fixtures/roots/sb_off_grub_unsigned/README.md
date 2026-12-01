@@ -2,7 +2,7 @@
 
 Kurulu Pardus 25.2: Secure Boot kapalı, GRUB imzasız.
 
-`pardus-installer` ile kurulmuş bir Pardus 25.2'nin beklenen hâli (docs/dogrulama.md bulgu 4, 5): EFI bölümünde yalnızca imzasız `EFI/pardus/grubx64.efi` var, shim ve yedek önyükleyici yok, shim zincirde olmadığı için `MokListRT` ve `SbatLevelRT` yok, imzalı paketler kurulu değil.
+`pardus-installer` ile kurulmuş bir Pardus 25.2 (docs/dogrulama.md bulgu 4, 5, 14): EFI bölümünde yalnızca imzasız ve `.sbat` bölümü olmayan `EFI/pardus/grubx64.efi` var, shim ve yedek önyükleyici yok, shim zincirde olmadığı için `MokListRT` ve `SbatLevelRT` yok, imzalı paketler kurulu değil.
 
 Beklenen bulgular (en az bunlar): `sb_off_grub_unsigned`.
 
@@ -12,4 +12,4 @@ Beklenen bulgular (en az bunlar): `sb_off_grub_unsigned`.
 - `var/lib/dpkg/status`: Pardus 25.2 kapsayıcısındaki gerçek kayıtlar (`tests/fixtures/real/dpkg-status`).
 - EFI dosyaları ve çekirdek: `pe_builder` ile üretilen küçük PE dosyaları. `.sbat` bölümleri gerçek Pardus ISO'su ve Debian paketlerindeki dosyalardan, shim'in `.vendor_cert` bölümü `MokListRT`'deki gerçek Debian Secure Boot CA sertifikasından.
 - Çekirdek sürümü `6.12.118+deb13-amd64` (Pardus 25.2'nin bugünkü çekirdeği).
-- Kurulum sonrası EFI bölümü kaynak koddan çıkarıldı; kurulu sistemde doğrulanmadı (#7).
+- Kurulum sonrası durum, `pardus-installer` 4.0.1 ile sanal makineye yapılan kurulumda ölçüldü (#7): EFI bölümü, değişkenler ve paketler bu dizindekiyle aynı.
