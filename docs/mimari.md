@@ -83,7 +83,11 @@ Kurallar:
   olabilir. `null`, "okunamadı ya da bilinmiyor" demektir. Kural motoru
   `null` gördüğünde uyarı üretmez; kontrolün yapılamadığını bildirir.
 - **`status`** dört değerden biridir: `ok`, `missing`, `unreadable`,
-  `malformed`. `status` `ok` değilse `pe` alanı `null` olur.
+  `malformed`. `status` `ok` değilse `pe` alanı `null` olur. Yalnızca
+  `kernel.status` beşinci bir değer alabilir: `unknown` (çalışan
+  çekirdeğin hangi dosya olduğu belirlenemedi, hiçbir dosya okunmadı;
+  `path` `null` olur). `missing` ise beklenen dosyanın gerçekten
+  bulunmadığı anlamına gelir; ikisi karıştırılmaz (29 Kasım 2026).
 - **`role`** üç değerden biridir: `shim`, `grub`, `fallback`
   (`EFI/BOOT/BOOTX64.EFI`).
 - **`pe` nesnesi** `pe.parse()` çıktısının aynısıdır. `sbat` ve
@@ -133,6 +137,8 @@ Bulgu nesnesinin alanları:
     `check_unavailable`).
 - **`subject`** (isteğe bağlı): bulgunun ilgili olduğu kontrol, örneğin
   `grub`, `kernel`, `SbatLevelRT`. Yalnızca `check_unavailable` kullanır.
+- **`variant`** (isteğe bağlı): yalnızca `shim_validation_disabled`
+  kullanır; birleştirme kuralı 5'e bakınız.
 - Kural motoru metin döndürmez. Metinler `messages.py` içinde İngilizce
   yazılır ve `po/tr.po` ile Türkçeye çevrilir; depodaki diğer metinler de
   böyle çalışıyor.
@@ -148,13 +154,16 @@ tanımlanmış demektir.
 | Kimlik | Seviye | Kanıt | Önerilen tek adım | Geri alma |
 |---|---|---|---|---|
 | `legacy_boot` | bilgi | `state` | İşlem gerekmiyor; bu kipte Secure Boot kullanılamaz. | – |
-| `sb_off_chain_signed` | bilgi | `signature_present` | Secure Boot'u açabilirsiniz. | Açılmazsa BIOS'tan kapatın. |
+| `sb_off_chain_signed` | bilgi | `signature_present` | Dosyalarda imza bulundu ama doğrulanmadı; Secure Boot açılırsa sistemin açılacağı garanti edilemez. Açmak isterseniz geri alma adımını bilerek açın. | Açılmazsa BIOS'tan kapatın. |
+| `sb_off_no_shim` | bilgi | `state` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
+| `sb_off_shim_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_grub_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_off_kernel_unsigned` | uyarı | `signature_absent` | Secure Boot'u açmayın. | Açtıysanız BIOS'tan kapatın. |
 | `sb_on_chain_ok` | sağlıklı | `booted_with_secure_boot` | İşlem gerekmiyor. | – |
 | `sb_on_grub_mok_hash` | bilgi | `booted_with_secure_boot` | GRUB güncellemesinden sonra, yeniden başlatmadan önce bu sayfayı kontrol edin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
 | `sb_on_grub_changed` | uyarı | `signature_absent` | Bir sonraki açılış başarısız olabilir; yeniden başlatmadan önce bunu bilin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
-| `shim_validation_disabled` | uyarı | `state` | GRUB ve çekirdek imzalıysa doğrulamayı yeniden açın; imzasızsa olduğu gibi bırakın. | `mokutil --disable-validation` |
+| `sb_on_kernel_unsigned` | uyarı | `signature_absent` | Bir sonraki açılış başarısız olabilir; yeniden başlatmadan önce bunu bilin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
+| `shim_validation_disabled` | uyarı | `state` | GRUB ve çekirdekte imza bulunduysa doğrulamayı yeniden açmayı deneyebilirsiniz (imzaların geçerliliği doğrulanmadı); imzasızsa olduğu gibi bırakın. | `mokutil --disable-validation` |
 | `setup_mode` | uyarı | `state` | BIOS'ta Secure Boot anahtarlarını fabrika ayarına döndürün. | BIOS'tan anahtarları yeniden silin. |
 | `grub_sbat_revoked` | uyarı | `state` | Secure Boot'u açmayın; açıksa yeniden başlatmadan önce sistemi güncelleyin. | Açılmazsa BIOS'tan Secure Boot'u kapatın. |
 | `esp_not_checked` | bilgi | `null` | Tam sonuç için "EFI bölümünü de incele"ye basın. | – |
@@ -166,30 +175,128 @@ Koşullar:
 |---|---|
 | `legacy_boot` | `/sys/firmware/efi` yok |
 | `sb_off_chain_signed` | Secure Boot kapalı; shim, GRUB ve çekirdek imzalı |
+| `sb_off_no_shim` | Secure Boot kapalı; ESP okundu ve `EFI/pardus/shimx64.efi` yok (`missing`) |
+| `sb_off_shim_unsigned` | Secure Boot kapalı, shim imzasız |
 | `sb_off_grub_unsigned` | Secure Boot kapalı, GRUB imzasız |
 | `sb_off_kernel_unsigned` | Secure Boot kapalı, çekirdek imzasız |
-| `sb_on_chain_ok` | Açılış Secure Boot ile yapıldı **ve** diskteki GRUB ile çekirdek imzalı |
+| `sb_on_chain_ok` | Açılış Secure Boot ile yapıldı, shim doğrulaması açık (`validation_disabled` `false`) **ve** diskteki GRUB ile çekirdek imzalı |
 | `sb_on_grub_mok_hash` | Secure Boot açık, GRUB imzasız ama Authenticode özeti `MokListRT`'de |
 | `sb_on_grub_changed` | Secure Boot açık, GRUB imzasız ve özeti `MokListRT`'de yok (açılıştan sonra diskteki GRUB değişmiş olmalı) |
+| `sb_on_kernel_unsigned` | Secure Boot açık, çalışan çekirdeğin diskteki dosyası imzasız (açılıştan sonra değişmiş olmalı) |
 | `shim_validation_disabled` | `MokSBStateRT` = 1 |
 | `setup_mode` | `SetupMode` = 1 |
-| `grub_sbat_revoked` | GRUB'un `.sbat` bölümündeki sürüm, `SbatLevelRT`'deki aynı bileşenin en düşük sürümünden küçük |
+| `grub_sbat_revoked` | GRUB'un `.sbat` bölümündeki bileşenlerden herhangi birinin sürümü, `SbatLevelRT`'deki aynı bileşenin en düşük sürümünden küçük |
 | `esp_not_checked` | Kullanıcı yetki vermedi; `esp` alanı `null` |
 | `check_unavailable` | Bir bulgu için gereken değer `null`, ya da dosya `missing`, `unreadable` veya `malformed` |
 
 Birleştirme kuralları:
 
 1. `legacy_boot` varsa başka hiçbir bulgu üretilmez.
-2. `sb_off_chain_signed` ile `sb_off_grub_unsigned` / `sb_off_kernel_unsigned`
-   birbirini dışlar. `sb_off_chain_signed` yalnızca üç dosyanın durumu da
+2. `sb_off_chain_signed` ile `sb_off_shim_unsigned` / `sb_off_grub_unsigned` /
+   `sb_off_kernel_unsigned` birbirini dışlar. `sb_off_chain_signed` yalnızca üç dosyanın durumu da
    biliniyorsa üretilir; biri bilinmiyorsa onun yerine `check_unavailable`
    çıkar.
 3. `sb_on_chain_ok`, `sb_on_grub_mok_hash` ve `sb_on_grub_changed` birbirini
-   dışlar.
+   dışlar. `sb_on_kernel_unsigned` bunların yanına eklenebilir, ama
+   `sb_on_chain_ok` ile birlikte çıkmaz.
 4. `shim_validation_disabled`, `setup_mode` ve `grub_sbat_revoked`
    diğerlerinden bağımsızdır, yanlarına eklenir.
 5. `shim_validation_disabled` için hangi önerinin gösterileceğini kural
    motoru imza durumuna bakarak seçer; kullanıcıya seçenek sunulmaz.
+   Seçim bulgunun `variant` alanındadır: `chain_signed` (GRUB ve çekirdek
+   imzalı, doğrulamayı yeniden açın), `chain_unsigned` (biri imzasız,
+   olduğu gibi bırakın) ya da `null` (bilinmiyor; mesaj temkinli olanı,
+   yani "olduğu gibi bırakın"ı göstermeli).
+
+28 Kasım 2026'da eklenen birleştirme kuralları (#5):
+
+6. **ESP okunmadıysa zincir hakkında iddia yok.** Secure Boot açık ve
+   `esp` `null` ise `sb_on_chain_ok` üretilmez, `esp_not_checked` çıkar.
+   GRUB'u bilmeden "her şey yolunda" demek delilsiz bir iddia olurdu.
+7. **ESP okunmadıysa çekirdek yine değerlendirilir.** Çekirdek imzasızsa
+   `sb_off_kernel_unsigned` / `sb_on_kernel_unsigned` `esp` olmadan da
+   çıkar. GRUB ve shim için ayrıca `check_unavailable` üretilmez;
+   `esp_not_checked` ikisini de kapsar.
+8. **`secure_boot` `null` ise** hiçbir `sb_*` bulgusu üretilmez;
+   `check_unavailable` (konu `SecureBoot`) çıkar. `/sys/firmware/efi`
+   var ama efivarfs bağlı değilse (`efivars` klasörü yok ya da boş ve
+   bağlama noktası değil) `collect`
+   `SecureBoot` ve `SetupMode`'u `false` değil `null` yazar. 4. kuraldaki bağımsız
+   bulgular yine değerlendirilir.
+9. **shim doğrulaması kapalıysa** (`validation_disabled` `true`) `sb_on_*`
+   bulguları üretilmez. shim doğrulama yapmadıysa "Secure Boot ile
+   açıldı" zincir hakkında kanıt değildir; durumu
+   `shim_validation_disabled` anlatır.
+10. **`validation_disabled` `null` ise** `check_unavailable` yalnızca
+    Secure Boot açıkken çıkar. Kapalıyken shim zaten hiçbir şeyi
+    doğrulamaz, bu değeri bilmemek sonucu değiştirmez.
+11. **Her konu bir kez.** Aynı konu için `check_unavailable` ve
+    `esp_not_checked` listede en fazla bir kez geçer.
+12. **Sıra.** Bulgular en ciddiden en hafife sıralanır (`warning`,
+    `info`, `ok`); arayüz listeyi bu sırayla gösterebilir.
+
+28 Kasım 2026 akşamı, kod incelemesinden sonra eklenenler:
+
+13. **`validation_disabled` `null` ise `sb_on_chain_ok` üretilmez.**
+    "Secure Boot ile açıldı" yalnızca shim'in kendisini kanıtlar; GRUB
+    ve çekirdeğin doğrulandığını ancak shim doğrulaması açıksa söyler.
+    Bunu bilmeden "sağlıklı" demek, kural 9'un mantığına ve `null` =
+    bilinmiyor ilkesine aykırı olurdu: kullanıcı aynı ekranda hem
+    "kontrol edilemedi" hem "her şey yolunda" görürdü. İmzasız GRUB ve
+    çekirdek bulguları yine üretilir, çünkü onlar diskte doğrudan
+    görülen bir eksikliğe dayanır.
+14. **SBAT kısmi okunmaz.** GRUB'un `.sbat` bölümünde okunamayan tek
+    bir satır bile varsa bölümün tamamı `null` sayılır; bölüm okunsa
+    da `grub` satırı yoksa `check_unavailable` (konu `grub_sbat`) çıkar.
+    Bozuk satırı atlamak, o satırdaki bileşeni iptal kontrolünden
+    sessizce düşürür ve yanlış bir "iptal yok" sonucu verirdi.
+15. **Secure Boot kapalı ve shim imzasızsa** `sb_off_shim_unsigned`
+    üretilir. Bu bulgu olmadan durum boş bir "sağlıklı" ekranı
+    veriyordu, çünkü `sb_off_chain_signed` üç dosyanın da imzalı
+    olmasını ister ve shim için ayrı bir kural yoktu.
+
+28 Kasım 2026 gecesi, gerçek Pardus 25.2 kurulumundan sonra eklenen
+(`docs/pardus-dogrulama.md`):
+
+16. **shim yoksa bu bir bilgidir, "kontrol edilemedi" değil.** Secure
+    Boot kapalıyken ESP okunduysa ve shim dosyası yoksa
+    `sb_off_no_shim` üretilir; shim için `check_unavailable` çıkmaz ve
+    `sb_off_chain_signed` üretilmez. Yardımcı araç ESP bağlı değilken
+    `unreadable` yazar, `missing` yalnızca dosya gerçekten yokken gelir;
+    bu yüzden "beklenen yolda (`EFI/pardus/shimx64.efi`) shim yok" kesin
+    bir gözlemdir. Bu, başka bir klasörde ya da başka bir açılış
+    girdisinde shim olmadığını kanıtlamaz: yardımcı araç yalnızca sabit
+    yollara bakar (bilinen kısıt, #27). Pardus 25.2'de firmware'in
+    gerçekten açtığı dosya `efibootmgr` ile ayrıca doğrulandı
+    (`docs/pardus-dogrulama.md`). Gerekçe: varsayılan Pardus
+    25.2 kurulumunda ESP'de shim hiç yok. "Kontrol edilemedi" demek her
+    Pardus kullanıcısına yanlış bir belirsizlik gösterirdi. Seviye
+    `info`, çünkü asıl uyarıyı yanındaki `sb_off_grub_unsigned` verir.
+    Secure Boot açıkken bu bulgu üretilmez: sistem açılmışsa zincir
+    shim'siz de çalışıyordur ve önerilecek bir adım yoktur.
+17. **"Debian'ın imzalı GRUB'unu kurun" önerilmez.** Pardus
+    `grub-efi-amd64-signed` paketini boş bir paketle değiştiriyor ve bu
+    paketin sürümü Debian'ınkinden büyük. Debian'ın paketini elle kurmak
+    Pardus'un değiştirdiği GRUB'un yerine Debian'ınkini koyar ve ilk
+    güncellemede boş paket geri gelir. Bu, karar 5'teki "tek ve geri
+    alınabilir adım" ilkesine uymaz; modülün okuma-yalnız kapsamının da
+    dışındadır. Durum bilinen kısıtlar arasında belgelenir (#27).
+18. **shim beklenen yolda yoksa SBAT denetlenmez.** SBAT'ı shim uygular;
+    zincirde shim yoksa GRUB'un `.sbat` bölümü hiçbir şeyi
+    engellemez. Bu durumda `grub_sbat_revoked` ve SBAT için
+    `check_unavailable` üretilmez: "kontrol edilemedi" (kontrol
+    uygulanabilir ama sonuç alınamadı) ile "uygulanamaz" (kontrol bu
+    zincir için geçerli değil) farklı şeylerdir, burada ikincisi
+    geçerli. Yeni bir bulgu kimliği gerekmez; uygulanamayan kontrol
+    bulgu üretmez. Gerçek Pardus kurulumunda makinede derlenen GRUB'da
+    `.sbat` bölümü yok; bu kural olmadan kullanıcı gereksiz bir "kontrol
+    edilemedi" satırı görüyordu. Shim okunamıyorsa (`unreadable`) SBAT
+    denetimi yine yapılır (29 Kasım).
+
+`check_unavailable` için kullanılan `subject` değerleri: `SecureBoot`,
+`SetupMode`, `MokSBStateRT`, `MokListRT`, `SbatLevelRT`, `kernel`, `grub`,
+`shim` (okunamıyor ya da bozuk; yoksa kural 16), `grub_sbat` (GRUB'da
+`.sbat` bölümü yok, okunamıyor ya da `grub` satırı içermiyor).
 
 Test ve demo kuralı: her bulgu kimliği için `tests/fixtures/roots/`
 altında en az bir sahte kök dizin bulunur (#8). Böylece her senaryo
@@ -201,7 +308,10 @@ gerektirmeden gösterilebilir.
 - Önerideki "Secure Boot kapalı, GRUB veya çekirdek imzasız" senaryosu
   ikiye bölündü (`sb_off_grub_unsigned`, `sb_off_kernel_unsigned`), çünkü
   iki durumun nedeni ve çözümü farklı.
-- Önerideki tabloda olmayan üç bulgu eklendi: `sb_on_grub_changed`,
+- Önerideki tabloda olmayan altı bulgu eklendi: `sb_on_grub_changed`,
+  `sb_on_kernel_unsigned` (28 Kasım), `sb_off_shim_unsigned` (28 Kasım;
+  yoksa imzasız shim boş bir "sağlıklı" sonuç veriyordu),
+  `sb_off_no_shim` (28 Kasım; varsayılan Pardus kurulumunda shim yok),
   `esp_not_checked`, `check_unavailable`.
 - `evidence` alanına `booted_with_secure_boot` ve `state` değerleri
   eklendi.
@@ -249,6 +359,15 @@ ele alınır; o işlev sertifikayı zaten ayrıştırmak zorunda.
 
 Sonucu: ilk sürümün mesajları "imzalı" der, "geçerli imzalı" ya da
 "Microsoft tarafından imzalı" demez. `evidence` alanı bunu zorunlu kılar.
+Öneri metinleri de buna uyar: imza bulunduğunda bile "Secure Boot'u
+açabilirsiniz" denmez. Metin üç şeyi söyler: imza bilgisi bulundu,
+imza kriptografik olarak doğrulanmadı, Secure Boot açılırsa sistemin
+açılacağı garanti edilemez. Geri alma adımı (BIOS'tan kapatmak) her
+zaman yanında verilir. Bir dosyada Authenticode imzası bulunması,
+firmware'in imzalayan sertifikaya güveneceğini göstermez. Kriptografik doğrulama (imzanın firmware'in `db`
+anahtarlarına kadar zincirlenmesi) bu sürümün kapsamı dışında kalır;
+`db` değişkenlerini ve X.509 zincirini ayrıştırmak ayrı bir iş ve root
+altında büyüyen bir saldırı yüzeyi demek.
 
 ### 3. Rapor özeti arşive `boot_health.json` olarak eklenir
 
@@ -282,6 +401,21 @@ almayan, kullanıcı onayıyla çalışan yardımcı) bununla bağdaşmadığı 
 - **Uzun bölüm adları.** PE bölüm adı 8 baytla sınırlıdır. `.vendor_cert`
   ve `.sbatlevel` gibi daha uzun adlar bölüm tablosunda `/<sayı>` olarak
   durur ve gerçek ad COFF dizgi tablosundan okunur.
+- **Yapısal sınır kontrolleri.** Her okuma dosya sınırına göre denetlenir
+  (`_unpack`); bölümler ve sertifika tablosu dosyanın dışını gösteremez;
+  her sertifika girdisi en az 8 bayttır ve tablonun içinde kalır; veri
+  dizinleri (`NumberOfRvaAndSizes`) optional header'ın içinde kalmalıdır
+  (29 Kasım). Kontrol başarısızsa dosya `malformed` sayılır. Amaç bozuk
+  dosyaları güvenilir biçimde reddetmektir, bir güvenlik açığını kapatmak
+  değil: yardımcı aracın root olarak okuduğu ESP dosyalarına zaten
+  yalnızca root yazabilir (Pardus'ta `EFI/` alt klasörleri `drwx------
+  root`; `docs/pardus-dogrulama.md`), ve Python'da sınır dışı okuma bellek
+  bozulmasına yol açmaz.
+- **Bilinçli olarak yapılmayan kontroller.** Bölüm tablosunun
+  `SizeOfHeaders` ile tutarlılığı, bölümlerin birbiriyle çakışmaması ve
+  sertifika tablosunun 8 bayt hizalı başlaması denetlenmez. Bunlar
+  imzanın varlığını ya da Authenticode özetini değiştirmez; firmware'in
+  kendisi bu dosyaları yükleyip yüklemeyeceğine ayrıca karar verir.
 
 ### Doğrulananlar ve doğrulanmayanlar
 
@@ -344,8 +478,8 @@ olur, aksi hâlde `null`.
 
 | Alan | Değişken okundu | Değişken yok | Okunamadı / bozuk |
 |---|---|---|---|
-| `firmware.secure_boot` | değeri | `false` | `null` |
-| `firmware.setup_mode` | değeri | `false` | `null` |
+| `firmware.secure_boot` | değeri | `false` (UEFI var ama efivarfs bağlı değilse `null`; UEFI yoksa her zaman `false`) | `null` |
+| `firmware.setup_mode` | değeri | `false` (UEFI var ama efivarfs bağlı değilse `null`; UEFI yoksa her zaman `false`) | `null` |
 | `shim.validation_disabled` | değeri | shim açtıysa `false`, yoksa `null` | `null` |
 | `shim.mok_hashes` | özet listesi | `null` | `null` |
 | `shim.sbat_level` | sözlük | `null` | `null` |
@@ -353,15 +487,45 @@ olur, aksi hâlde `null`.
 - **`SecureBoot` yoksa `false`.** Değişken UEFI 2.3.1'den beri
   standarttır; yokluğu firmware'in Secure Boot desteklemediğini, yani
   kapalı olduğunu gösterir. `null` seçilseydi Secure Boot desteği olmayan
-  sanal makinelerde boş yere "kontrol yapılamadı" çıkardı.
+  sanal makinelerde boş yere "kontrol yapılamadı" çıkardı. Ancak bu
+  yalnızca efivarfs bağlıyken geçerlidir; bağlı değilse hiçbir değişken
+  okunamamıştır, yokluk bir şey söylemez ve değer `null` olur. Aksi hâlde
+  kullanıcı yanlış bir "Secure Boot kapalı" sonucu görürdü.
+- **efivarfs bağlı mı (`efivars_mounted`).** `/sys/firmware/efi/efivars`
+  klasörünü çekirdek kendisi oluşturur; efivarfs bağlı değilken de
+  vardır ama boştur, yani klasörün varlığı bir şey kanıtlamaz (28 Kasım
+  akşamki ilk düzeltme yalnızca klasörün varlığına bakıyordu, bu yüzden
+  29 Kasım'da değiştirildi). Bağlı sayılması için klasör ya bir bağlama
+  noktası olmalı ya da en az bir değişken içermeli: firmware `BootOrder`
+  gibi değişkenleri her zaman tutar, bağlı bir efivarfs boş olmaz.
+  UEFI hiç yoksa (`/sys/firmware/efi` yok, Legacy BIOS) bu kontrol
+  yapılmaz: Secure Boot olamayacağı için `secure_boot` ve `setup_mode`
+  `false` olur (3 Aralık; 29 Kasım düzeltmesi bu durumu da yanlışlıkla
+  `null` yapıyordu). `/proc/self/mountinfo` okunmadı; bu kural sahte kök dizinlerle test
+  edilebiliyor ve aynı sonucu veriyor. Gerçek sistemde doğrulama:
+  `docs/pardus-dogrulama.md`.
 - **"Shim açtı" = `MokListRT` okunabildi.** shim her açılışta bu
   değişkeni oluşturur. shim olmadan açılmış bir sistemde
   `MokSBStateRT`'nin yokluğu bir şey söylemez.
 - **`firmware.uefi`** `/sys/firmware/efi` klasörünün varlığıdır.
 - **Çekirdek** çalışan çekirdektir: `/boot/vmlinuz-<uname -r>`. Canlı
-  oturumda (`/proc/cmdline` içinde `boot=live`) `/boot` boş olduğu için
-  `/run/live/medium/live/vmlinuz` okunur; orada yoksa `/boot`'a
-  dönülür. `/proc/cmdline` okunamazsa `live_session` `null` olur.
+  oturumda (`/proc/cmdline` içinde `boot=live`) GRUB'un yüklediği
+  çekirdek `/run/live/medium/live/` altındadır. Sıra: çalışan sürümün
+  adını taşıyan `vmlinuz-<uname -r>`, sonra Debian live'ın kullandığı
+  düz `vmlinuz`, sonra tek bir `vmlinuz*` dosyası varsa o.
+- **Canlı oturumda `/boot`'a dönülmez.** Orada hiç çekirdek dosyası
+  yoksa durum `missing`; birden fazla aday olup hiçbiri çalışan sürümle
+  eşleşmezse `unknown` olur (dosyalar var, yalnızca hangisinin çalıştığı
+  bilinmiyor). İki durumda da kural motoru `check_unavailable` (konu
+  `kernel`) üretir. Gerekçe: canlı ortamdaki `/boot` dosyası GRUB'un yüklediği
+  çekirdek değildir; onu incelemek yanlış dosya hakkında hüküm vermek
+  olurdu. Önceki sürüm `/boot`'a dönüyordu; `null` = bilinmiyor
+  ilkesiyle çeliştiği için kaldırıldı (28 Kasım).
+- `/proc/cmdline` okunamazsa `live_session` `null` olur ve **hiçbir
+  çekirdek dosyası okunmaz**; durum `unknown` olur. Canlı oturumda olup
+  olmadığımızı bilmeden `/boot`'taki dosyanın çalışan çekirdek olduğunu
+  varsaymak `null` = bilinmiyor ilkesine aykırıdır (29 Kasım; önceki
+  sürüm bu durumda `/boot`'u deniyordu).
 - **Paketler** `dpkg` çalıştırılmadan `/var/lib/dpkg/status` dosyasından
   okunur: alt süreç açılmaz ve testte sahte dosya verilebilir. Paketin
   `Status` satırının son kelimesi `installed` ise `true`, değilse
@@ -373,11 +537,12 @@ olur, aksi hâlde `null`.
 
 - Sahte kök dizinlerle 30 test geçiyor: Legacy, UEFI, canlı oturum;
   yukarıdaki tablonun her hücresi; okunamayan ve bozuk çekirdek.
-- **Gerçek sistemde doğrulanacaklar (#7):** paket adlarının
-  (`shim-signed`, `grub-efi-amd64-signed`) Pardus 25.2'de aynı olduğu;
-  Pardus canlı USB'sinde çekirdeğin `/run/live/medium/live/` altındaki
-  adı; `/boot/vmlinuz-*` dosyasının normal kullanıcıya okunabilir
-  olduğu.
+- **Pardus 25.2 kurulu sistemde doğrulandı (28 Kasım,
+  `docs/pardus-dogrulama.md`):** paket adları Debian'dakiyle aynı;
+  `/boot/vmlinuz-*` herkese okunabilir (`-rw-r--r--`), yani çekirdek
+  yardımcı araç olmadan incelenebiliyor.
+- **Henüz doğrulanmadı:** Pardus canlı USB'sinde çekirdeğin
+  `/run/live/medium/live/` altındaki adı.
 
 ## Testleri çalıştırma
 
