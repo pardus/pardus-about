@@ -88,12 +88,16 @@ def efivars_mounted(root="/"):
 
 
 def collect_firmware(root, variables):
+    # The kernel creates /sys/firmware/efi only when booted through UEFI.
+    # Without UEFI there is no Secure Boot: "off" is a fact, not unknown.
+    uefi = os.path.isdir(_join(root, EFI_DIR))
     # SecureBoot and SetupMode are standard since UEFI 2.3.1. If they
     # are absent from a mounted efivarfs the firmware has no Secure Boot,
-    # so it is off. Without efivarfs we read nothing, so we know nothing.
-    when_missing = False if efivars_mounted(root) else None
+    # so it is off. On UEFI without efivarfs we read nothing, so we know
+    # nothing.
+    when_missing = False if (not uefi or efivars_mounted(root)) else None
     return {
-        "uefi": os.path.isdir(_join(root, EFI_DIR)),
+        "uefi": uefi,
         "secure_boot": _flag(variables["SecureBoot"], when_missing),
         "setup_mode": _flag(variables["SetupMode"], when_missing),
     }
