@@ -138,9 +138,13 @@ class ShapeTests(CollectTestCase):
 
 class FirmwareTests(CollectTestCase):
     def test_legacy_boot(self):
+        # No UEFI, so no Secure Boot: false, not null. efivarfs does not
+        # exist on such a machine, which must not turn this into unknown.
         self.root.remove_efi()
         firmware = self.collect()["firmware"]
         self.assertIs(firmware["uefi"], False)
+        self.assertIs(firmware["secure_boot"], False)
+        self.assertIs(firmware["setup_mode"], False)
 
     def test_secure_boot_off(self):
         self.root.secure_boot(0)
