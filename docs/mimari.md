@@ -478,8 +478,8 @@ olur, aksi hâlde `null`.
 
 | Alan | Değişken okundu | Değişken yok | Okunamadı / bozuk |
 |---|---|---|---|
-| `firmware.secure_boot` | değeri | `false` (efivars dizini yoksa `null`) | `null` |
-| `firmware.setup_mode` | değeri | `false` (efivars dizini yoksa `null`) | `null` |
+| `firmware.secure_boot` | değeri | `false` (UEFI var ama efivarfs bağlı değilse `null`; UEFI yoksa her zaman `false`) | `null` |
+| `firmware.setup_mode` | değeri | `false` (UEFI var ama efivarfs bağlı değilse `null`; UEFI yoksa her zaman `false`) | `null` |
 | `shim.validation_disabled` | değeri | shim açtıysa `false`, yoksa `null` | `null` |
 | `shim.mok_hashes` | özet listesi | `null` | `null` |
 | `shim.sbat_level` | sözlük | `null` | `null` |
@@ -498,7 +498,10 @@ olur, aksi hâlde `null`.
   29 Kasım'da değiştirildi). Bağlı sayılması için klasör ya bir bağlama
   noktası olmalı ya da en az bir değişken içermeli: firmware `BootOrder`
   gibi değişkenleri her zaman tutar, bağlı bir efivarfs boş olmaz.
-  `/proc/self/mountinfo` okunmadı; bu kural sahte kök dizinlerle test
+  UEFI hiç yoksa (`/sys/firmware/efi` yok, Legacy BIOS) bu kontrol
+  yapılmaz: Secure Boot olamayacağı için `secure_boot` ve `setup_mode`
+  `false` olur (3 Aralık; 29 Kasım düzeltmesi bu durumu da yanlışlıkla
+  `null` yapıyordu). `/proc/self/mountinfo` okunmadı; bu kural sahte kök dizinlerle test
   edilebiliyor ve aynı sonucu veriyor. Gerçek sistemde doğrulama:
   `docs/pardus-dogrulama.md`.
 - **"Shim açtı" = `MokListRT` okunabildi.** shim her açılışta bu
