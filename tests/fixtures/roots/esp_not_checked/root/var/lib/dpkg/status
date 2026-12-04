@@ -1,0 +1,31 @@
+Package: grub-common
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: libc6 (>= 2.38), libdevmapper1.02.1 (>= 2:1.02.197), libefiboot1t64 (>= 38), libefivar1t64 (>= 38), libfreetype6 (>= 2.2.1), libfuse3-4 (>= 3.17.2), liblzma5 (>= 5.1.1alpha+20120614), gettext-base
+Description: GRand Unified Bootloader (common files)
+
+Package: grub-efi-amd64
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: debconf (>= 0.5) | debconf-2.0, grub-efi-amd64-bin (= 2.12-9+deb13u4pardus1), grub2-common (= 2.12-9+deb13u4pardus1), ucf
+Description: GRand Unified Bootloader, version 2 (EFI-AMD64 version)
+
+Package: grub-efi-amd64-bin
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: grub-common (= 2.12-9+deb13u4pardus1), grub-efi-amd64-unsigned
+Description: GRand Unified Bootloader, version 2 (EFI-AMD64 modules)
+
+Package: grub-efi-amd64-unsigned
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: grub-common (= 2.12-9+deb13u4pardus1)
+Description: GRand Unified Bootloader, version 2 (EFI-AMD64 images)

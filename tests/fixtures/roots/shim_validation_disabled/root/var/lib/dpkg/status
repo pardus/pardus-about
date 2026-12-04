@@ -1,0 +1,55 @@
+Package: grub-common
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: libc6 (>= 2.38), libdevmapper1.02.1 (>= 2:1.02.197), libefiboot1t64 (>= 38), libefivar1t64 (>= 38), libfreetype6 (>= 2.2.1), libfuse3-4 (>= 3.17.2), liblzma5 (>= 5.1.1alpha+20120614), gettext-base
+Description: GRand Unified Bootloader (common files)
+
+Package: grub-efi-amd64
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: debconf (>= 0.5) | debconf-2.0, grub-efi-amd64-bin (= 2.12-9+deb13u4pardus1), grub2-common (= 2.12-9+deb13u4pardus1), ucf
+Description: GRand Unified Bootloader, version 2 (EFI-AMD64 version)
+
+Package: grub-efi-amd64-bin
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: grub-common (= 2.12-9+deb13u4pardus1), grub-efi-amd64-unsigned
+Description: GRand Unified Bootloader, version 2 (EFI-AMD64 modules)
+
+Package: grub-efi-amd64-unsigned
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: grub-common (= 2.12-9+deb13u4pardus1)
+Description: GRand Unified Bootloader, version 2 (EFI-AMD64 images)
+
+Package: grub-efi-amd64-signed
+Status: install ok installed
+Architecture: amd64
+Source: grub2
+Version: 2.12-9+deb13u4pardus1
+Depends: grub-efi-amd64-bin
+Description: Dummy package.
+
+Package: shim-signed-common
+Status: install ok installed
+Architecture: all
+Source: shim-signed (1.51~1+deb13u1)
+Version: 1.51~1+deb13u1+16.1-2~deb13u1
+Depends: debconf (>= 0.5) | debconf-2.0, mokutil, openssl, kmod
+Description: Secure Boot chain-loading bootloader (common helper scripts)
+
+Package: shim-signed
+Status: install ok installed
+Architecture: amd64
+Source: shim-signed (1.51~1+deb13u1)
+Version: 1.51~1+deb13u1+16.1-2~deb13u1
+Depends: debconf (>= 0.5) | debconf-2.0, mokutil, shim-signed-common (>= 1.51~1+deb13u1), grub-efi-amd64-bin | systemd-boot, shim-helpers-amd64-signed (>= 1+15.8+1), grub2-common (>= 2.06-6) | systemd-boot
+Description: Secure Boot chain-loading bootloader (Microsoft-signed binary)

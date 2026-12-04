@@ -156,3 +156,7 @@ cython_debug/
 
 # Vim .swp files
 *.swp
+# Test fixture roots (#8) are fake system trees (var/, lib/, ...);
+# nothing under them may be ignored.
+!tests/fixtures/roots/**/
+!tests/fixtures/roots/**
