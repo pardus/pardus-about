@@ -49,6 +49,7 @@ yazılır. O issue'yu bekleyen biri varsa açıklamada etiketlenir
 | [BIL461_Proje_Onerisi.pdf](BIL461_Proje_Onerisi.pdf) | Onaylanan proje önerisi: problem, mevcut araçlar, çözüm yaklaşımı, başarı ölçütleri, riskler, görev dağılımı |
 | [mimari.md](mimari.md) | Dosya yapısı, bileşenler arası JSON şeması, mimari kararlar ve gerekçeleri |
 | [pardus-dogrulama.md](pardus-dogrulama.md) | Pardus 25.2 kurulumunda yapılan kontroller, komut çıktıları ve sonuçları (#7) |
+| [bilinen-kisitlar.md](bilinen-kisitlar.md) | Bilinen hatalar, eksikler ve kısıtlar; her birinin etkisi ve geçici çözümü (#27) |
 
 ## Dallar
 
