@@ -15,6 +15,8 @@ src/util/boothealth/
     efivars.py     EFI değişken okuyucu                         (Feyza)
     collect.py     yetkisiz toplama: değişkenler, çekirdek, paketler (Feyza)
     rules.py       kural motoru                                 (Feyza)
+    check.py       arayüz için giriş noktaları (adım adım)      (Feyza)
+    __main__.py    komut satırı: python3 -m util.boothealth     (Feyza)
     messages.py    mesaj kimliği -> çevrilebilir metin          (Sena)
 src/BootHealthHelper.py    pkexec ile çalışan yardımcı araç     (Kıvanç)
 polkit/                    yardımcı araç için yeni eylem        (Kıvanç)
@@ -388,6 +390,79 @@ Depodaki `Actions.py` de `pkexec` ile çalışıyor, ancak komut parametresi
 alıyor ve etkin oturumda parola sormuyor. 19 Ekim kararı (parametre
 almayan, kullanıcı onayıyla çalışan yardımcı) bununla bağdaşmadığı için
 `BootHealthHelper.py` ayrı tutulur ve kendi eylem tanımını alır.
+
+### 5. Her bulguya tek ve geri alınabilir bir adım önerilir
+
+Bulgu tablosundaki "Önerilen tek adım" ve "Geri alma" sütunlarının
+gerekçesi. Kullanıcı ne yapacağını tek bakışta anlamalı: birden fazla
+seçenek onu karar vermeye zorlar ve yanlış seçimin bedeli sistemin
+açılmaması olabilir. Bu yüzden önerilen adım tektir, geri alınabilir
+olmalıdır ve geri alma yolu yanında yazılır ("Açılmazsa BIOS'tan
+kapatın"). Geri alınamayan ya da birden fazla seçenek gerektiren bir
+öneri yazılamıyorsa bulgu yanlış tanımlanmış demektir. Kural 17
+("Debian'ın imzalı GRUB'unu kurun" önerilmez) bu kararın sonucudur.
+
+(Bu bölüm 21 Kasım'dan beri tabloda ve kural 17'de "karar 5" olarak
+anılıyordu ama yazılmamıştı; 4 Aralık'ta eklendi.)
+
+### 6. Modül arayüze ayrı adımlarla açılır (`check.py`)
+
+Arayüz modülü tek bir `run(with_esp=...)` çağrısıyla değil, ayrı
+adımlarla kullanır:
+
+```python
+state = check.collect_state()            # root gerekmez, hızlı
+result = check.evaluate(state)           # sayfa açılınca hemen gösterilir
+# kullanıcı "EFI bölümünü incele" derse, arka plan iş parçacığında:
+esp, reason = check.read_esp()           # pkexec: parola bekler
+result = check.evaluate(check.add_esp(state, esp))
+```
+
+Gerekçe:
+
+- **Parolanın ne zaman sorulacağına kullanıcı karar verir.** Sayfa
+  parolasız açılır, sonuç hemen görünür (`esp_not_checked` ile); parola
+  penceresi yalnızca kullanıcı isteyince gelir. Tek çağrıda ya parola
+  sayfa açılır açılmaz sorulurdu ya da ikinci bir çağrı gerekirdi.
+- **İş tekrarlanmaz, sonuçlar tutarlı kalır.** ESP eklenirken sistem
+  yeniden toplanmaz; aynı durum nesnesine yalnızca `esp` eklenir. İki
+  ayrı toplama arasında sistem değişirse (örneğin çekirdek güncellenirse)
+  ekrandaki iki sonuç birbirini tutmayabilirdi.
+- **Bekleyen kısım belli olur.** `pkexec` kullanıcı parolayı girene
+  kadar bekler. Arayüz donmasın diye yalnızca `read_esp()` arka planda
+  çağrılır (pardus-about'ta `Gio.Task`); diğer adımlar hızlıdır.
+- **Parçalar ayrı test edilir; #13 aynı durum nesnesini kullanır.**
+
+`read_esp()` beklenen hiçbir durumda hata fırlatmaz, `(esp, None)` ya da
+`(None, neden)` döner. `pkexec` çıkış kodları: 126 → `cancelled`
+(kullanıcı pencereyi kapattı), 127 → `denied` (yetki verilmedi), diğer
+kodlar, `pkexec`'in olmaması ve bozuk JSON → `failed`. Yardımcı aracın
+kendisi her zaman 0 ile çıktığı için (karar 4) 126 ve 127 yalnızca
+`pkexec`'ten gelir. Üç durumda da `esp` `null` kalır ve kural motoru
+`esp_not_checked` üretir; nedeni gösterip göstermemek arayüzün kararı.
+
+Bedeli: arayüz bir yerine iki üç çağrı yapar. `add_esp()` bunu iki
+satıra indirmek için var.
+
+### 7. Komut satırı girişi (`python3 -m util.boothealth`)
+
+`src/` klasöründen:
+
+```
+python3 -m util.boothealth                         # parolasız
+python3 -m util.boothealth --esp                   # EFI bölümüyle (parola sorar)
+python3 -m util.boothealth --root DİZİN --esp-json DOSYA   # sahte kök (#8)
+```
+
+Çıktı `{"state", "result", "esp_error"}` JSON'udur. Gerekçe:
+
+- Modül arayüz olmadan baştan sona çalıştırılabilir. Pardus sanal
+  makinesindeki uçtan uca test (`docs/pardus-dogrulama.md`) bu sayede
+  tek komuta iner; video ve demo için de kullanılır.
+- `--root` ile sahte kök dizinler (#8) çalıştırılabilir.
+- `--esp` ile `--root` birlikte kullanılamaz: `pkexec` her zaman gerçek
+  `/boot/efi`'yi okur, sahte bir kökle karıştırılırsa sonuç hiçbir gerçek
+  sistemi anlatmaz. Sahte kök için ESP `--esp-json` ile verilir.
 
 ## `pe.py` hakkında notlar
 
