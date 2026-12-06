@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from util import ComputerManager
+from util.boothealth import report as boot_health_report
 
 # Set per run: a private directory created by tempfile.mkdtemp() in generate_report()
 ARCHIVE_DIR = None
@@ -139,9 +140,29 @@ def _generate_report():
     copy("/etc/apt/sources.list")
     copy("/etc/apt/sources.list.d")
 
+    # Boot Health summary (#13). We are root here, so the EFI partition is
+    # read directly, without asking for a second password.
+    save_boot_health()
+
     # Give the report to the requesting user. ARCHIVE_DIR stays 0700,
     # so other users can not read the logs.
     subprocess.run(["chown", "-R", "-P", pkexec_user, ARCHIVE_DIR], check=True)
+
+
+def save_boot_health():
+    def read_esp():
+        # src/BootHealthHelper.py; src/ is on sys.path (ActionsAsk.py).
+        import BootHealthHelper
+
+        return BootHealthHelper.collect_esp(BootHealthHelper.ESP_PATH)
+
+    try:
+        boot_health_report.write(
+            f"{ARCHIVE_DIR}/{pkexec_user}/boot_health.json", read_esp
+        )
+    except OSError:
+        # ignore fails, like the other files of the report
+        pass
 
 
 def generate_user_report():

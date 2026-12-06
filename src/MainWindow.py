@@ -23,6 +23,7 @@ from util import (
 )
 from widget.HardwareDetailRow import HardwareDetailRow
 from widget.HardwareGridCell import HardwareGridCell
+from widget.BootHealthPage import BootHealthPage, PAGE_NAME as BOOT_HEALTH_PAGE
 
 import ActionsAsk
 
@@ -67,6 +68,8 @@ class MainWindow:
 
         # Global Definitions:
         self.define_components()
+
+        self.setup_boot_health_page()
 
         self.read_pardus_info()
 
@@ -157,6 +160,29 @@ class MainWindow:
         self.ui_gathering_logs_filename = UI("ui_gathering_logs_filename")
 
         self.ui_copy_notification_revealer = UI("ui_copy_notification_revealer")
+
+    def setup_boot_health_page(self):
+        # Boot Health is a second page of the main stack; a stack switcher
+        # in the header bar replaces the title (#10).
+        self.ui_boot_health_page = BootHealthPage()
+        self.ui_main_stack.add_titled(
+            self.ui_boot_health_page, BOOT_HEALTH_PAGE, _("Boot Health")
+        )
+
+        self.ui_main_stackswitcher = Gtk.StackSwitcher()
+        self.ui_main_stackswitcher.set_stack(self.ui_main_stack)
+        self.window.get_titlebar().set_custom_title(self.ui_main_stackswitcher)
+        # The header bar no longer shows the title; keep it for the taskbar.
+        self.window.set_title(_("About Pardus"))
+
+        # The check runs the first time the page is opened, not at startup.
+        self.ui_main_stack.connect(
+            "notify::visible-child-name", self.on_ui_main_stack_visible_child_changed
+        )
+
+    def on_ui_main_stack_visible_child_changed(self, stack, param):
+        if stack.get_visible_child_name() == BOOT_HEALTH_PAGE:
+            self.ui_boot_health_page.start()
 
     def define_variables(self):
         self.computer_manager = None

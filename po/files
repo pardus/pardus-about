@@ -1,2 +1,4 @@
 ui/MainWindow.glade
 src/MainWindow.py
+src/widget/BootHealthPage.py
+src/util/boothealth/messages.py
