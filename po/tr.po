@@ -346,5 +346,431 @@ msgstr "Hostname geçersiz. Sadece harfler, rakamlar ve '-' kullanın."
 msgid "Hostname change failed! Please check the terminal output."
 msgstr "Hostname değiştirilemedi. Lütfen terminal çıktısını kontrol edin."
 
+# Boot Health (Önyükleme Sağlığı) module, #9 and #10
+
+#: src/MainWindow.py:169
+msgid "Boot Health"
+msgstr "Önyükleme Sağlığı"
+
+#: src/util/boothealth/messages.py:43
+msgid "Also inspect the EFI partition"
+msgstr "EFI bölümünü de incele"
+
+#: src/util/boothealth/messages.py:45
+msgid "If Pardus does not start, turn off Secure Boot in the BIOS."
+msgstr "Pardus açılmazsa BIOS'tan Secure Boot'u kapatın."
+
+#: src/util/boothealth/messages.py:47
+msgid "If you turned it on, turn it off again in the BIOS."
+msgstr "Açtıysanız BIOS'tan yeniden kapatın."
+
+#: src/util/boothealth/messages.py:49
+msgid "Do not turn on Secure Boot."
+msgstr "Secure Boot'u açmayın."
+
+#: src/util/boothealth/messages.py:50
+msgid "The next start may fail; be aware of this before restarting."
+msgstr ""
+"Bir sonraki açılış başarısız olabilir; yeniden başlatmadan önce bunu bilin."
+
+#: src/util/boothealth/messages.py:52
+msgid "No action needed."
+msgstr "İşlem gerekmiyor."
+
+#: src/util/boothealth/messages.py:56
+msgid "The computer was started in Legacy (BIOS) mode"
+msgstr "Bilgisayar Legacy (BIOS) kipinde başlatılmış"
+
+#: src/util/boothealth/messages.py:57
+msgid "Secure Boot is only available when the computer starts in UEFI mode."
+msgstr ""
+"Secure Boot yalnızca bilgisayar UEFI kipinde başlatıldığında kullanılabilir."
+
+#: src/util/boothealth/messages.py:60
+msgid "No action needed; Secure Boot cannot be used in this mode."
+msgstr "İşlem gerekmiyor; bu kipte Secure Boot kullanılamaz."
+
+#: src/util/boothealth/messages.py:65
+msgid "Secure Boot is off; signatures were found on the boot files"
+msgstr "Secure Boot kapalı; önyükleme dosyalarında imza bulundu"
+
+#: src/util/boothealth/messages.py:67
+msgid ""
+"shim, GRUB and the kernel each carry a signature. The signatures were not "
+"verified, so it cannot be guaranteed that the system will start with Secure "
+"Boot on."
+msgstr ""
+"shim, GRUB ve çekirdeğin her birinde imza var. İmzalar doğrulanmadı; bu "
+"yüzden Secure Boot açılırsa sistemin açılacağı garanti edilemez."
+
+#: src/util/boothealth/messages.py:71
+msgid "If you want to turn on Secure Boot, do it knowing the undo step below."
+msgstr ""
+"Secure Boot'u açmak isterseniz aşağıdaki geri alma adımını bilerek açın."
+
+#: src/util/boothealth/messages.py:77
+msgid "Secure Boot is off; there is no shim on the EFI partition"
+msgstr "Secure Boot kapalı; EFI bölümünde shim yok"
+
+#: src/util/boothealth/messages.py:79
+msgid ""
+"EFI/pardus/shimx64.efi was not found. shim is the signed first stage through"
+" which Linux systems normally start with Secure Boot. Only this expected "
+"location was checked."
+msgstr ""
+"EFI/pardus/shimx64.efi bulunamadı. shim, Linux sistemlerinin Secure Boot ile"
+" açılırken normalde ilk çalıştırdığı imzalı aşamadır. Yalnızca bu beklenen "
+"konuma bakıldı."
+
+#: src/util/boothealth/messages.py:87
+msgid "Secure Boot is off; shim has no signature"
+msgstr "Secure Boot kapalı; shim imzasız"
+
+#: src/util/boothealth/messages.py:88
+msgid ""
+"No signature was found on shim. With Secure Boot on, the firmware would "
+"reject it and Pardus would not start."
+msgstr ""
+"shim'de imza bulunamadı. Secure Boot açılırsa firmware onu reddeder ve "
+"Pardus açılmaz."
+
+#: src/util/boothealth/messages.py:95
+msgid "Secure Boot is off; GRUB has no signature"
+msgstr "Secure Boot kapalı; GRUB imzasız"
+
+#: src/util/boothealth/messages.py:96
+msgid ""
+"No signature was found on the GRUB boot loader. With Secure Boot on, it "
+"would be rejected and Pardus would not start."
+msgstr ""
+"GRUB önyükleyicisinde imza bulunamadı. Secure Boot açılırsa reddedilir ve "
+"Pardus açılmaz."
+
+#: src/util/boothealth/messages.py:103
+msgid "Secure Boot is off; the kernel has no signature"
+msgstr "Secure Boot kapalı; çekirdek imzasız"
+
+#: src/util/boothealth/messages.py:104
+msgid ""
+"No signature was found on the file of the running kernel. With Secure Boot "
+"on, it would be rejected and Pardus would not start."
+msgstr ""
+"Çalışan çekirdeğin dosyasında imza bulunamadı. Secure Boot açılırsa "
+"reddedilir ve Pardus açılmaz."
+
+#: src/util/boothealth/messages.py:112
+msgid "Secure Boot is on and the boot chain looks fine"
+msgstr "Secure Boot açık ve önyükleme zinciri sorunsuz görünüyor"
+
+#: src/util/boothealth/messages.py:113
+msgid ""
+"The system was started with Secure Boot, shim validation is on, and GRUB and"
+" the kernel on disk carry signatures."
+msgstr ""
+"Sistem Secure Boot ile açıldı, shim doğrulaması açık, diskteki GRUB ve "
+"çekirdekte imza var."
+
+#: src/util/boothealth/messages.py:120
+msgid "GRUB has no signature but is enrolled in MOK"
+msgstr "GRUB imzasız ama MOK'a kayıtlı"
+
+#: src/util/boothealth/messages.py:121
+msgid ""
+"GRUB starts because its hash is enrolled in the MOK list. A GRUB update "
+"changes the hash, and then Pardus may not start."
+msgstr ""
+"GRUB, özeti MOK listesine kayıtlı olduğu için açılıyor. GRUB güncellenince "
+"özet değişir ve Pardus açılmayabilir."
+
+#: src/util/boothealth/messages.py:125
+msgid "After a GRUB update, check this page before restarting."
+msgstr ""
+"GRUB güncellemesinden sonra, yeniden başlatmadan önce bu sayfayı kontrol "
+"edin."
+
+#: src/util/boothealth/messages.py:130
+msgid "GRUB on disk has changed since the system started"
+msgstr "Diskteki GRUB, sistem açıldıktan sonra değişmiş"
+
+#: src/util/boothealth/messages.py:131
+msgid ""
+"Secure Boot is on, but GRUB on disk has no signature and its hash is not in "
+"the MOK list. It was probably replaced after the system started, for example"
+" by an update."
+msgstr ""
+"Secure Boot açık, ama diskteki GRUB imzasız ve özeti MOK listesinde yok. "
+"Büyük olasılıkla sistem açıldıktan sonra, örneğin bir güncellemeyle "
+"değiştirildi."
+
+#: src/util/boothealth/messages.py:139
+msgid "The file of the running kernel has no signature"
+msgstr "Çalışan çekirdeğin dosyası imzasız"
+
+#: src/util/boothealth/messages.py:140
+msgid ""
+"Secure Boot is on, but no signature was found on the file of the running "
+"kernel. It was probably replaced after the system started."
+msgstr ""
+"Secure Boot açık, ama çalışan çekirdeğin dosyasında imza bulunamadı. Büyük "
+"olasılıkla sistem açıldıktan sonra değiştirildi."
+
+#: src/util/boothealth/messages.py:148
+msgid "shim validation is turned off"
+msgstr "shim doğrulaması kapalı"
+
+#: src/util/boothealth/messages.py:149
+msgid ""
+"Secure Boot is on, but shim does not check the signatures of GRUB and the "
+"kernel."
+msgstr "Secure Boot açık, ama shim GRUB ve çekirdeğin imzalarını denetlemiyor."
+
+#: src/util/boothealth/messages.py:157
+msgid "Secure Boot keys are not enrolled (Setup Mode)"
+msgstr "Secure Boot anahtarları kayıtlı değil (Setup Mode)"
+
+#: src/util/boothealth/messages.py:158
+msgid ""
+"The firmware is in Setup Mode: without enrolled keys Secure Boot checks "
+"nothing, and any program can enroll its own keys."
+msgstr ""
+"Firmware Setup Mode'da: kayıtlı anahtar olmadan Secure Boot hiçbir şeyi "
+"denetlemez ve herhangi bir program kendi anahtarlarını kaydedebilir."
+
+#: src/util/boothealth/messages.py:162
+msgid "Restore the factory Secure Boot keys in the BIOS."
+msgstr "BIOS'ta Secure Boot anahtarlarını fabrika ayarlarına döndürün."
+
+#: src/util/boothealth/messages.py:163
+msgid "To go back, delete the keys in the BIOS again."
+msgstr "Geri dönmek için BIOS'ta anahtarları yeniden silin."
+
+#: src/util/boothealth/messages.py:166
+msgid "This version of GRUB has been revoked (SBAT)"
+msgstr "Bu GRUB sürümü iptal edilmiş (SBAT)"
+
+#: src/util/boothealth/messages.py:167
+msgid ""
+"The SBAT generation of GRUB is lower than the minimum shim accepts on this "
+"computer. With Secure Boot on, shim would reject this GRUB."
+msgstr ""
+"GRUB'un SBAT sürümü, shim'in bu bilgisayarda kabul ettiği en düşük sürümden "
+"küçük. Secure Boot açıkken shim bu GRUB'u reddeder."
+
+#: src/util/boothealth/messages.py:171
+msgid ""
+"Do not turn on Secure Boot; if it is on, update the system before "
+"restarting."
+msgstr ""
+"Secure Boot'u açmayın; açıksa yeniden başlatmadan önce sistemi güncelleyin."
+
+#: src/util/boothealth/messages.py:177
+msgid "The EFI partition was not inspected"
+msgstr "EFI bölümü incelenmedi"
+
+#: src/util/boothealth/messages.py:178
+msgid ""
+"shim and GRUB are on the EFI partition, which only an administrator can "
+"read. This result was given without them."
+msgstr ""
+"shim ve GRUB, yalnızca yöneticinin okuyabildiği EFI bölümünde durur. Bu "
+"sonuç onlar incelenmeden verildi."
+
+#: src/util/boothealth/messages.py:183
+#, python-format
+msgid "For the full result, press “%s”."
+msgstr "Tam sonuç için “%s” düğmesine basın."
+
+#: src/util/boothealth/messages.py:190
+msgid "No action needed; the result was given without this check."
+msgstr "İşlem gerekmiyor; sonuç bu kontrol olmadan verildi."
+
+#: src/util/boothealth/messages.py:200
+msgid "Signatures were found on GRUB and the kernel; they were not verified."
+msgstr "GRUB ve çekirdekte imza bulundu; imzalar doğrulanmadı."
+
+#: src/util/boothealth/messages.py:203
+msgid ""
+"You can try turning validation back on with “sudo mokutil --enable-"
+"validation”."
+msgstr ""
+"Doğrulamayı “sudo mokutil --enable-validation” komutuyla yeniden açmayı "
+"deneyebilirsiniz."
+
+#: src/util/boothealth/messages.py:206
+msgid ""
+"To go back: “sudo mokutil --disable-validation”. If Pardus does not start, "
+"first turn off Secure Boot in the BIOS."
+msgstr ""
+"Geri almak için: “sudo mokutil --disable-validation”. Pardus açılmazsa önce "
+"BIOS'tan Secure Boot'u kapatın."
+
+#: src/util/boothealth/messages.py:212
+msgid ""
+"GRUB or the kernel has no signature; with validation on, Pardus would not "
+"start."
+msgstr "GRUB ya da çekirdek imzasız; doğrulama açılırsa Pardus açılmaz."
+
+#: src/util/boothealth/messages.py:215 src/util/boothealth/messages.py:221
+msgid "Leave it as it is."
+msgstr "Olduğu gibi bırakın."
+
+#: src/util/boothealth/messages.py:219
+msgid "The signatures of GRUB and the kernel could not be checked."
+msgstr "GRUB ve çekirdeğin imzaları kontrol edilemedi."
+
+#: src/util/boothealth/messages.py:229
+msgid "The Secure Boot state could not be checked"
+msgstr "Secure Boot durumu kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:230
+msgid "The SecureBoot variable could not be read."
+msgstr "SecureBoot değişkeni okunamadı."
+
+#: src/util/boothealth/messages.py:233
+msgid "Setup Mode could not be checked"
+msgstr "Setup Mode kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:234
+msgid "The SetupMode variable could not be read."
+msgstr "SetupMode değişkeni okunamadı."
+
+#: src/util/boothealth/messages.py:237
+msgid "shim validation could not be checked"
+msgstr "shim doğrulaması kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:238
+msgid "Whether shim checks signatures could not be read (MokSBStateRT)."
+msgstr "shim'in imzaları denetleyip denetlemediği okunamadı (MokSBStateRT)."
+
+#: src/util/boothealth/messages.py:242
+msgid "The MOK list could not be checked"
+msgstr "MOK listesi kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:243
+msgid ""
+"The MOK list could not be read, so GRUB could not be compared with it "
+"(MokListRT)."
+msgstr ""
+"MOK listesi okunamadığı için GRUB onunla karşılaştırılamadı (MokListRT)."
+
+#: src/util/boothealth/messages.py:247
+msgid "SBAT revocations could not be checked"
+msgstr "SBAT iptalleri kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:248
+msgid "The SBAT level of this computer could not be read (SbatLevelRT)."
+msgstr "Bu bilgisayarın SBAT seviyesi okunamadı (SbatLevelRT)."
+
+#: src/util/boothealth/messages.py:252
+msgid "The kernel could not be checked"
+msgstr "Çekirdek kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:253
+msgid "The file of the running kernel could not be found or read."
+msgstr "Çalışan çekirdeğin dosyası bulunamadı ya da okunamadı."
+
+#: src/util/boothealth/messages.py:256
+msgid "GRUB could not be checked"
+msgstr "GRUB kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:257
+msgid "GRUB on the EFI partition could not be read."
+msgstr "EFI bölümündeki GRUB okunamadı."
+
+#: src/util/boothealth/messages.py:260
+msgid "shim could not be checked"
+msgstr "shim kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:261
+msgid "shim on the EFI partition could not be read."
+msgstr "EFI bölümündeki shim okunamadı."
+
+#: src/util/boothealth/messages.py:264
+msgid "The SBAT section of GRUB could not be checked"
+msgstr "GRUB'un SBAT bölümü kontrol edilemedi"
+
+#: src/util/boothealth/messages.py:265
+msgid "GRUB has no SBAT section, or it could not be read."
+msgstr "GRUB'da SBAT bölümü yok ya da okunamadı."
+
+#: src/util/boothealth/messages.py:269
+msgid "A check could not be done"
+msgstr "Bir kontrol yapılamadı"
+
+#: src/util/boothealth/messages.py:270
+msgid "A value needed for this check could not be read."
+msgstr "Bu kontrol için gereken bir değer okunamadı."
+
+#: src/util/boothealth/messages.py:273
+msgid "This is a live session, not the installed system."
+msgstr "Bu bir canlı oturum, kurulu sistem değil."
+
+#: src/util/boothealth/messages.py:276
+msgid "No problems found"
+msgstr "Sorun bulunmadı"
+
+#: src/util/boothealth/messages.py:277
+msgid "See the notes below"
+msgstr "Aşağıdaki notlara bakın"
+
+#: src/util/boothealth/messages.py:278
+msgid "Action recommended"
+msgstr "Bir adım öneriliyor"
+
+#: src/util/boothealth/messages.py:282
+msgid ""
+"The password window was closed, so the EFI partition was not inspected."
+msgstr "Parola penceresi kapatıldığı için EFI bölümü incelenmedi."
+
+#: src/util/boothealth/messages.py:285
+msgid "Permission was not given, so the EFI partition was not inspected."
+msgstr "Yetki verilmediği için EFI bölümü incelenmedi."
+
+#: src/util/boothealth/messages.py:288
+msgid "The EFI partition could not be inspected."
+msgstr "EFI bölümü incelenemedi."
+
+#: src/util/boothealth/messages.py:292
+msgid ""
+"The EFI partition is not mounted at /boot/efi, so its files could not be "
+"read."
+msgstr "EFI bölümü /boot/efi konumuna bağlı olmadığı için dosyaları okunamadı."
+
+#: src/widget/BootHealthPage.py:125
+msgid "Technical details"
+msgstr "Teknik ayrıntılar"
+
+#: src/widget/BootHealthPage.py:153
+msgid "Checking the boot chain..."
+msgstr "Önyükleme zinciri kontrol ediliyor..."
+
+#: src/widget/BootHealthPage.py:173
+msgid "The boot chain could not be checked."
+msgstr "Önyükleme zinciri kontrol edilemedi."
+
+#: src/widget/BootHealthPage.py:183
+msgid "Waiting for the administrator password..."
+msgstr "Yönetici parolası bekleniyor..."
+
+#: src/widget/BootHealthPage.py:203
+msgid "Inspect the EFI partition again"
+msgstr "EFI bölümünü yeniden incele"
+
+#: src/widget/BootHealthPage.py:205
+msgid "The EFI partition was inspected."
+msgstr "EFI bölümü incelendi."
+
+#: src/widget/BootHealthPage.py:269
+msgid "Recommended step:"
+msgstr "Önerilen adım:"
+
+#: src/widget/BootHealthPage.py:273
+msgid "To undo:"
+msgstr "Geri alma:"
+
+#: src/widget/BootHealthPage.py
+msgid "The result shown is from the previous inspection."
+msgstr "Gösterilen sonuç önceki incelemeye ait."
+
 #~ msgid "Computer"
 #~ msgstr "Bilgisayar"
