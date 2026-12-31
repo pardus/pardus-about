@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import fcntl
 import struct
@@ -32,11 +33,11 @@ def get_wan_ip():
     ) as f:
         for server in f.read().strip().split("\n"):
             try:
-                res = requests.get(server)
+                res = requests.get(server, timeout=3)
                 if res.status_code == 200:
-                    return res.text.strip()
-            except requests.exceptions.RequestException:
-                # Ignore server if an exception occurs
+                    return str(ipaddress.ip_address(res.text.strip()))
+            except (requests.exceptions.RequestException, ValueError):
+                # Ignore server if an exception occurs or the response is not an IP
                 continue
 
     return "0.0.0.0"
