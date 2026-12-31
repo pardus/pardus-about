@@ -1,3 +1,17 @@
+pardus-about (1.2.8) yirmibes; urgency=medium
+
+  * fix: do not follow symlinks in mounted partitions while detecting dualboot
+  * fix: privilege escalation via writable __pycache__ directories
+  * fix: prevent disk writes and leftover mounts in dualboot detection
+  * fix: do not submit serial numbers and hostname
+  * fix: escape device and server provided values in markup
+  * fix: make exported system report readable only by its owner
+  * fix: handle '=' in uevent values
+  * fix: allow hostname change without password only in active local sessions
+  * fix: add timeout and validation to public ip request
+
+ -- Emin Fedar <emin.fedar@pardus.org.tr>  Thu, 31 Dec 2026 12:37:19 +0300
+
 pardus-about (1.2.7) yirmibes; urgency=medium
 
   * fix: toctou attack
