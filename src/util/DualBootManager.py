@@ -1,6 +1,15 @@
-import os
-import subprocess
+import itertools
 import json
+import os
+import stat
+import subprocess
+import tempfile
+
+# Contents of the mounted partitions are untrusted: limit what is read from them
+MAX_OS_RELEASE_SIZE = 64 * 1024
+MAX_OS_NAME_LENGTH = 128
+MAX_VERSION_ENTRIES = 1024
+MOUNT_TIMEOUT = 30
 
 
 def list_parts():
@@ -37,49 +46,125 @@ win_table = {
 }
 
 
-def get_windows_version():
-    if not os.path.isdir("/run/winroot/Windows/servicing/Version"):
+def open_beneath(root_fd, path, directory=False):
+    """Open a regular file (or directory) under root_fd without following
+    symlinks in any path component. Returns None if it is not available."""
+    parts = path.split("/")
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    # O_NONBLOCK: do not block if the file is a FIFO
+    file_flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
+
+    fd = os.dup(root_fd)
+    try:
+        for i, part in enumerate(parts):
+            is_dir = directory or i < len(parts) - 1
+            if not is_dir:
+                # Do not even open special files
+                st = os.stat(part, dir_fd=fd, follow_symlinks=False)
+                if not stat.S_ISREG(st.st_mode):
+                    os.close(fd)
+                    return None
+            new_fd = os.open(part, dir_flags if is_dir else file_flags, dir_fd=fd)
+            os.close(fd)
+            fd = new_fd
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def file_exists(root_fd, path):
+    fd = open_beneath(root_fd, path)
+    if fd is None:
+        return False
+    os.close(fd)
+    return True
+
+
+def get_windows_version(root_fd):
+    fd = open_beneath(root_fd, "Windows/servicing/Version", directory=True)
+    if fd is None:
         return ""
-    for item in os.listdir("/run/winroot/Windows/servicing/Version"):
-        if len(item) < 3:
-            continue
-        item = item[:3]
-        if item in win_table.keys():
-            return win_table[item]
+    try:
+        with os.scandir(fd) as entries:
+            for entry in itertools.islice(entries, MAX_VERSION_ENTRIES):
+                version = win_table.get(entry.name[:3])
+                if version:
+                    return version
+    finally:
+        os.close(fd)
     return ""
+
+
+def get_linux_name(root_fd):
+    # /etc/os-release is usually a symlink to /usr/lib/os-release. Symlinks are
+    # not followed, so look at the target directly.
+    for path in ("etc/os-release", "usr/lib/os-release"):
+        fd = open_beneath(root_fd, path)
+        if fd is None:
+            continue
+        with open(fd, "rb") as f:
+            content = f.read(MAX_OS_RELEASE_SIZE).decode("utf-8", errors="replace")
+        for line in content.split("\n"):
+            if line.startswith("NAME="):
+                return line[5:].strip().strip("\"'")[:MAX_OS_NAME_LENGTH]
+    return None
+
+
+def detect_os(root_path):
+    name = None
+    root_fd = os.open(root_path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        # Windows
+        if file_exists(root_fd, "Windows/System32/ntoskrnl.exe"):
+            name = "Windows " + get_windows_version(root_fd)
+        # Mac OS X
+        if file_exists(root_fd, "System/Library/CoreServices/SystemVersion.plist"):
+            name = "Mac OS X"
+        # Linux
+        name = get_linux_name(root_fd) or name
+    finally:
+        os.close(root_fd)
+    return name
 
 
 def get_dualboot_oses():
     dualboot = {}
-    os.makedirs("/run/winroot", exist_ok=True)
-    os.chown("/run/winroot", 0, 0)
-    os.chmod("/run/winroot", 0o700)
     root_part = get_root_part()
-    for part in list_parts():
-        if f"/dev/{part}" == root_part:
-            continue
-        sp = subprocess.run(
-            ["mount", "-o", "ro,nosuid,nodev,noexec", f"/dev/{part}", "/run/winroot"],
-            capture_output=True,
-        )
-        if 0 == sp.returncode:
-            # Windows
-            if os.path.exists("/run/winroot/Windows/System32/ntoskrnl.exe"):
-                dualboot[part] = "Windows " + get_windows_version()
-            # Mac OS X
-            if os.path.exists(
-                "/run/winroot/System/Library/CoreServices/SystemVersion.plist"
-            ):
-                dualboot[part] = "Mac OS X"
-            # Linux
-            if os.path.exists("/run/winroot/etc/os-release"):
-                with open("/run/winroot/etc/os-release", "r") as f:
-                    for line in f.read().split("\n"):
-                        if line.startswith("NAME="):
-                            dualboot[part] = line[6:-1]
-            os.system("umount -lf /run/winroot")
-
-    os.rmdir("/run/winroot")
+    # Private directory (0700) per run, so concurrent runs do not share a mount point
+    mount_dir = tempfile.mkdtemp(prefix="pardus-about-", dir="/run")
+    try:
+        for part in list_parts():
+            if f"/dev/{part}" == root_part:
+                continue
+            try:
+                sp = subprocess.run(
+                    [
+                        "mount",
+                        "-o",
+                        "ro,nosuid,nodev,noexec",
+                        f"/dev/{part}",
+                        mount_dir,
+                    ],
+                    capture_output=True,
+                    timeout=MOUNT_TIMEOUT,
+                )
+            except subprocess.TimeoutExpired:
+                subprocess.run(["umount", "-lf", mount_dir], capture_output=True)
+                continue
+            if sp.returncode != 0:
+                continue
+            try:
+                name = detect_os(mount_dir)
+                if name:
+                    dualboot[part] = name
+            except OSError:
+                # Broken filesystem, continue with the other partitions
+                pass
+            finally:
+                subprocess.run(["umount", "-lf", mount_dir], capture_output=True)
+    finally:
+        os.rmdir(mount_dir)
     return json.dumps(dualboot)
 
 
