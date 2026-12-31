@@ -709,7 +709,7 @@ class MainWindow:
     # Send Hardware Report Tasks
     def send_hardware_data(self, task, source_object, task_data, cancellable):
         try:
-            all_info = self.computer_manager.get_all_device_info()
+            all_info = self.computer_manager.get_anonymous_device_info()
             response = requests.post(HARDWARE_API, json=all_info, timeout=3)
 
             task.return_value(response)
@@ -877,8 +877,7 @@ class MainWindow:
         self.toggle_hardware_details_pane()
 
     def on_display_report_button_clicked(self, btn):
-        device_list = self.computer_manager.get_all_device_info()
-        print(json.dumps(device_list, indent=2))
+        device_list = self.computer_manager.get_anonymous_device_info()
         self.ui_submit_lbl.set_text(json.dumps(device_list, indent=2))
         self.ui_submit_stack.set_visible_child_name("main")
         self.ui_submit_window.show_all()

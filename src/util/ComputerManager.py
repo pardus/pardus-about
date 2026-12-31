@@ -1,3 +1,4 @@
+import copy
 import os
 import gi
 import json
@@ -25,6 +26,10 @@ FILTERED_WORDS = [
     "name",
     "unknown",
 ]
+
+
+# Never submitted to the server
+PRIVATE_KEYS = ("serial", "serial_number", "hostname")
 
 
 class ComputerManager:
@@ -304,3 +309,22 @@ class ComputerManager:
         computer_info.update(pci_and_usb_devices)
 
         return computer_info
+
+    def get_anonymous_device_info(self):
+        """Device info to submit: values identifying the user or the machine are
+        blanked. Keys are kept, so the data format does not change."""
+        info = copy.deepcopy(self.get_all_device_info())
+        self._blank_private_values(info)
+        return info
+
+    @classmethod
+    def _blank_private_values(cls, data):
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if key in PRIVATE_KEYS:
+                    data[key] = ""
+                else:
+                    cls._blank_private_values(value)
+        elif isinstance(data, list):
+            for item in data:
+                cls._blank_private_values(item)
