@@ -164,6 +164,9 @@ def generate_user_report():
 
 
 def archive_and_copy_to_desktop(desktop_path, archive_name):
+    # Tar keeps the mode of an existing file, so remove the old archive first
+    Path(f"{desktop_path}/{archive_name}").unlink(missing_ok=True)
+
     return subprocess.run(
         [
             "tar",
@@ -172,7 +175,8 @@ def archive_and_copy_to_desktop(desktop_path, archive_name):
             "--ignore-failed-read",
             f"--directory={ARCHIVE_DIR}",
             ".",
-        ]
+        ],
+        umask=0o077,  # logs are private, only the user can read the archive
     )
 
 
