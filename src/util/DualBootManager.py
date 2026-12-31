@@ -1,6 +1,7 @@
 import itertools
 import json
 import os
+import signal
 import stat
 import subprocess
 import tempfile
@@ -9,7 +10,21 @@ import tempfile
 MAX_OS_RELEASE_SIZE = 64 * 1024
 MAX_OS_NAME_LENGTH = 128
 MAX_VERSION_ENTRIES = 1024
-MOUNT_TIMEOUT = 30
+COMMAND_TIMEOUT = 30
+
+# Filesystems to look for an OS, with the options preventing journal replay:
+# "ro" alone may still write to the disk, e.g. of a hibernated OS.
+FILESYSTEM_OPTIONS = {
+    "ext2": ",errors=remount-ro",
+    "ext3": ",noload,errors=remount-ro",
+    "ext4": ",noload,errors=remount-ro",
+    "xfs": ",norecovery",
+    "btrfs": ",rescue=nologreplay",
+    "f2fs": ",norecovery",
+    "ntfs": "",
+    "vfat": "",
+    "hfsplus": "",
+}
 
 
 def list_parts():
@@ -128,43 +143,63 @@ def detect_os(root_path):
     return name
 
 
+def get_filesystem_type(device):
+    try:
+        p = subprocess.run(
+            ["blkid", "-p", "-o", "value", "-s", "TYPE", device],
+            capture_output=True,
+            text=True,
+            timeout=COMMAND_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return ""
+    return p.stdout.strip()
+
+
+def mount_readonly(device, mount_dir):
+    fs_type = get_filesystem_type(device)
+    if fs_type not in FILESYSTEM_OPTIONS:
+        return False
+
+    options = "ro,nosuid,nodev,noexec" + FILESYSTEM_OPTIONS[fs_type]
+    p = subprocess.Popen(
+        ["mount", "-t", fs_type, "-o", options, device, mount_dir],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        return p.wait(timeout=COMMAND_TIMEOUT) == 0
+    except subprocess.TimeoutExpired:
+        # Kill the mount helpers (ntfs-3g etc.) too
+        os.killpg(p.pid, signal.SIGKILL)
+        return False
+
+
 def get_dualboot_oses():
     dualboot = {}
     root_part = get_root_part()
-    # Private directory (0700) per run, so concurrent runs do not share a mount point
-    mount_dir = tempfile.mkdtemp(prefix="pardus-about-", dir="/run")
-    try:
-        for part in list_parts():
-            if f"/dev/{part}" == root_part:
-                continue
-            try:
-                sp = subprocess.run(
-                    [
-                        "mount",
-                        "-o",
-                        "ro,nosuid,nodev,noexec",
-                        f"/dev/{part}",
-                        mount_dir,
-                    ],
-                    capture_output=True,
-                    timeout=MOUNT_TIMEOUT,
-                )
-            except subprocess.TimeoutExpired:
-                subprocess.run(["umount", "-lf", mount_dir], capture_output=True)
-                continue
-            if sp.returncode != 0:
-                continue
-            try:
+    for part in list_parts():
+        if f"/dev/{part}" == root_part:
+            continue
+        # Private directory (0700) for each partition, so concurrent runs or a
+        # late mount can not mix up the results
+        mount_dir = tempfile.mkdtemp(prefix="pardus-about-", dir="/run")
+        try:
+            if mount_readonly(f"/dev/{part}", mount_dir):
                 name = detect_os(mount_dir)
                 if name:
                     dualboot[part] = name
+        except OSError:
+            # Broken filesystem, continue with the other partitions
+            pass
+        finally:
+            subprocess.run(["umount", "-lf", mount_dir], capture_output=True)
+            try:
+                os.rmdir(mount_dir)
             except OSError:
-                # Broken filesystem, continue with the other partitions
                 pass
-            finally:
-                subprocess.run(["umount", "-lf", mount_dir], capture_output=True)
-    finally:
-        os.rmdir(mount_dir)
     return json.dumps(dualboot)
 
 
