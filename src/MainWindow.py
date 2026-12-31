@@ -728,7 +728,11 @@ class MainWindow:
         if task_finished:
             if isinstance(data, requests.Response):
                 if str(data.status_code)[0] == "2":
-                    report_id = data.json()["data"]["link"]
+                    report_id = str(data.json()["data"]["link"])
+                    if not report_id.startswith("/"):
+                        # Do not let the server data change the host of the link
+                        report_id = "/" + report_id
+                    report_id = GLib.markup_escape_text(report_id)
                     url = f"{HARDWARE_API_DOMAIN}{report_id}"
                     markup = f'<a href="{url}">{report_id}</a>'
 

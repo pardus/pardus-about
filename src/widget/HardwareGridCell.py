@@ -2,7 +2,7 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
 
 class HardwareGridCell(Gtk.Box):
@@ -31,7 +31,7 @@ class HardwareGridCell(Gtk.Box):
         self.value = value  # store value
         value_box = Gtk.Box(spacing=7)
         self.value_lbl = Gtk.Label(
-            label=f"<b>{value}</b>",
+            label=self.get_value_markup(),
             halign=Gtk.Align.START,
             use_markup=True,
             ellipsize="end",
@@ -69,19 +69,23 @@ class HardwareGridCell(Gtk.Box):
 
         self.add(main_box)
 
+    def get_value_markup(self):
+        # Values may come from devices or the network, do not interpret as markup
+        return f"<b>{GLib.markup_escape_text(str(self.value))}</b>"
+
     def on_hide_btn_clicked(self, btn):
         if btn.revealed:
             btn.set_image(Gtk.Image(icon_name="view-conceal-symbolic"))
             self.value_lbl.set_label("{}".format(len(self.value) * "*"))
         else:
             btn.set_image(Gtk.Image(icon_name="view-reveal-symbolic"))
-            self.value_lbl.set_label(f"<b>{self.value}</b>")
+            self.value_lbl.set_label(self.get_value_markup())
 
         btn.revealed = not btn.revealed
 
     def set_value(self, value):
         self.value = value
-        self.value_lbl.set_label(f"<b>{self.value}</b>")
+        self.value_lbl.set_label(self.get_value_markup())
 
         if self.spinner:
             self.spinner.destroy()
