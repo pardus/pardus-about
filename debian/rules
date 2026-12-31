@@ -1,4 +1,4 @@
 #!/usr/bin/make -f
 
 %:
-	dh $@ --buildsystem=meson
+	dh $@ --with python3 --buildsystem=meson

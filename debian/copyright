@@ -6,10 +6,7 @@ Source: https://github.com/pardus/pardus-about
 
 Files: *
 Copyright: 2020 Emin Fedar <emin.fedar@pardus.org.tr>
-License: GPL-3.0+
-
-Files: *
-Copyright: 2022 Fatih Altun <fatih.altun@pardus.org.tr>
+           2022 Fatih Altun <fatih.altun@pardus.org.tr>
 License: GPL-3.0+
 
 License: GPL-3.0+
