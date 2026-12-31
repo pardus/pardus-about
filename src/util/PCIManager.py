@@ -8,7 +8,7 @@ def parse_uevent_file(uevent_path):
     try:
         with open(uevent_path) as uevent_file:
             for line in uevent_file:
-                key, value = line.strip().split("=")
+                key, _, value = line.strip().partition("=")
                 if key == "DRIVER":
                     data["driver"] = value
                 elif key == "PCI_CLASS":

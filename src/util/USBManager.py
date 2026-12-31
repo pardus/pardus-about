@@ -213,10 +213,10 @@ def get_hid_devices():
         }
 
         # Base HID device informations
-        with open(os.path.join(device_path, "uevent"), "r") as f:
+        with open(os.path.join(device_path, "uevent"), "r", errors="replace") as f:
             data = f.read()
             for line in data.splitlines():
-                key, value = line.split("=")
+                key, _, value = line.partition("=")
                 if key == "DRIVER":
                     info["driver"] = value
                 elif key == "HID_NAME":
