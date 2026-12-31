@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# Bytecode directories created at runtime by older versions may be writable by
+# unprivileged users, and python running as root would load code from them.
+if [ "$1" = "remove" ]; then
+    if [ -d /usr/share/pardus/pardus-about ]; then
+        find /usr/share/pardus/pardus-about -depth -type d -name __pycache__ \
+            -exec rm -rf {} +
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

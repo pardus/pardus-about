@@ -1,8 +1,13 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -sB
 
 import sys
 import os
 import subprocess
+
+# pkexec keeps the umask of the calling user. Never create files writable by
+# others as root. Bytecode is not written either (-B), see the shebang.
+if __name__ == "__main__":
+    os.umask(0o022)
 
 from util import ACPIManager
 from util import DualBootManager
